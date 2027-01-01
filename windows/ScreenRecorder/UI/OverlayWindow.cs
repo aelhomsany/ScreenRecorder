@@ -13,6 +13,12 @@ internal class OverlayWindow : Window
 {
     private readonly bool clickThrough, recorded, composed;
 
+    // Tooltips are windows of their own. Windows 10 can't hide them, but there they're gone again after a click.
+    static OverlayWindow() => EventManager.RegisterClassHandler(typeof(ToolTip), System.Windows.Controls.ToolTip.OpenedEvent, new RoutedEventHandler((tip, _) =>
+    {
+        if (PresentationSource.FromVisual((System.Windows.Controls.ToolTip)tip) is System.Windows.Interop.HwndSource source) Native.SetExcludedFromCapture(source.Handle, true);
+    }));
+
     public OverlayWindow(bool clickThrough = false, bool recorded = false, bool transparent = true)
     {
         this.clickThrough = clickThrough;

@@ -185,6 +185,7 @@
 
           <Rectangle Height="1" Fill="{DynamicResource Line}" Margin="0,12,0,2" />
 
+          <CheckBox Content="Floating bar" IsChecked="{Binding Settings.FloatingBar}" ToolTip="Keep a small bar with the capture buttons on top of other windows. It's never in your captures." />
           <CheckBox Content="Open at sign-in" IsChecked="{Binding OpensAtSignIn}" ToolTip="Start Screen Recorder in the notification area when you sign in to Windows." />
           <DockPanel Margin="24,5,0,0" Visibility="{Binding LoginItem.NeedsApproval, Converter={StaticResource Shown}}">
             <Button DockPanel.Dock="Right" Content="Open…" Command="{Binding LoginSettingsCommand}" />

@@ -14,6 +14,20 @@ internal static class AppTests
     [DllImport("user32.dll")] private static extern void mouse_event(uint flags, int dx, int dy, int data, nint extra);
     [DllImport("user32.dll")] private static extern void keybd_event(byte key, byte scan, uint flags, nint extra);
 
+    [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
+
+    private static async Task Click(FrameworkElement element)
+    {
+        var (x, y) = Middle(element);
+        await Click(x, y, x, y);
+    }
+
+    private static (int X, int Y) Middle(FrameworkElement element)
+    {
+        var point = element.PointToScreen(new(element.ActualWidth / 2, element.ActualHeight / 2));
+        return ((int)point.X, (int)point.Y);
+    }
+
     private static async Task Click(int x, int y, int toX, int toY)
     {
         SetCursorPos(x, y);
@@ -53,6 +67,71 @@ internal static class AppTests
         await Task.Delay(1000);
         var target = Native.VisibleFrame(other.MainWindowHandle);
 
+        var toggled = 0;
+        var bar = new FloatingBar(recorder, () => toggled++);
+        await report.Check("floating bar", async () =>
+        {
+            Task Shown(string after) => Report.Until(() => bar.IsVisible, $"the bar isn't there {after}");
+            async Task PickerOpens(FrameworkElement button, string name)
+            {
+                await Click(button);
+                await Report.Until(() => recorder.Picker.Views.Any(), $"{name} didn't open the picker");
+                Report.Require(!bar.IsVisible, $"the bar is in the way of {name}");
+                await Task.Delay(300);
+                await Press(Key.Escape);
+                await Shown($"after {name}");
+                await Task.Delay(200);
+            }
+            bool Inside() => monitor.WorkArea.Inflate(13).Contains(bar.Frame);
+
+            await Shown("at first");
+            await Task.Delay(300);
+            Report.Require(Inside(), $"it's at {bar.Frame}");
+            var (redX, redY) = Middle(bar.Record);
+            async Task<bool> Visible(string? name)
+            {
+                await Task.Delay(400);
+                var image = await ScreenCapture.GrabAsync(CaptureTarget.Display(monitor), showCursor: false);
+                if (name != null) CaptureTests.Save(image, report, name);
+                // Near the pill's left end, beside its icon.
+                return CaptureTests.Distance(CaptureTests.Pixel(image, redX - (int)(bar.Record.ActualWidth / 2 - 7) - monitor.Bounds.X, redY - monitor.Bounds.Y), Theme.Red) < 12;
+            }
+            Report.Require(!await Visible(null), "it's in a capture");
+            Native.SetExcludedFromCapture(Native.Handle(bar), false);
+            Report.Require(await Visible("app-floating-bar.png"), "it isn't on the screen");
+            Native.SetExcludedFromCapture(Native.Handle(bar), true);
+
+            var focused = GetForegroundWindow();
+            await Click(bar.More);
+            Report.Require(toggled == 1, "the options button did nothing");
+            Report.Require(GetForegroundWindow() == focused, "it took the focus");
+            await PickerOpens(bar.Screenshot, "Screenshot");
+            await PickerOpens(bar.Area, "Area");
+
+            var before = bar.Frame;
+            var (gripX, gripY) = Middle(bar.Grip);
+            await Click(gripX, gripY, gripX + 100, gripY - 200);
+            Report.Require(Math.Abs(bar.Frame.X - before.X - 100) <= 1 && Math.Abs(bar.Frame.Y - before.Y + 200) <= 1, $"dragged from {before} to {bar.Frame}");
+            Report.Require(settings.BarX == bar.Frame.MidX, "its place isn't remembered");
+            (gripX, gripY) = Middle(bar.Grip);
+            await Click(gripX, gripY, monitor.Bounds.X + 1, monitor.Bounds.Y + 1);
+            Report.Require(Inside(), $"it can be dragged off the screen, to {bar.Frame}");
+
+            await Click(bar.Record);
+            await Report.Until(() => recorder.State == RecorderState.Recording, $"Record didn't start ({recorder.ErrorMessage})");
+            Report.Require(!bar.IsVisible && settings.Source == CaptureSource.Display, "the bar is still there, or it records something else");
+            await Task.Delay(1000);
+            await recorder.Discard();
+            await Shown("after recording");
+
+            await Click(bar.Dismiss);
+            await Task.Delay(500);
+            Report.Require(!bar.IsVisible && !settings.FloatingBar, "× didn't hide it");
+            settings.FloatingBar = true;
+            await Shown("after turning it on again");
+            return $"{before.Width}×{before.Height}";
+        });
+
         await report.Check("screenshot with hotkey, click, annotation and Enter", async () =>
         {
             settings.DetectElements = false;
@@ -62,6 +141,7 @@ internal static class AppTests
             await Click(target.MidX, target.MidY, target.MidX, target.MidY);
             await Report.Until(() => recorder.Annotation.IsOpen, $"the annotation tools didn't open ({recorder.ErrorMessage})");
             await Task.Delay(500);
+            Report.Require(!bar.IsVisible, "the floating bar is over the annotation tools");
             var window = recorder.Annotation.Window!;
             await Click(target.X + 40, target.Y + 60, target.X + 200, target.Y + 160); // an arrow
             await Press(Key.T);
@@ -139,6 +219,7 @@ internal static class AppTests
             var added = Directory.GetFiles(Files.RecordingsFolder).Except(before).Single();
             return $"{System.IO.Path.GetFileName(added)}, {await CaptureTests.Duration(added):0.00} s";
         });
+        bar.Close();
         try { other.Kill(); } catch (InvalidOperationException) { }
     }
 }

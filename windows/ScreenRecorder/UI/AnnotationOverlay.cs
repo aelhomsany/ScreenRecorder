@@ -19,6 +19,7 @@ internal sealed class AnnotationOverlay
     private AnnotationWindow? window;
 
     public bool IsOpen => window != null;
+    public event Action? IsOpenChanged;
     internal AnnotationWindow? Window => window;
 
     /// <summary>
@@ -40,7 +41,13 @@ internal sealed class AnnotationOverlay
             opened.Close();
             done(chosen, result);
         };
-        opened.Closed += (_, _) => { if (window == opened) window = null; };
+        opened.Closed += (_, _) =>
+        {
+            if (window != opened) return;
+            window = null;
+            IsOpenChanged?.Invoke();
+        };
+        IsOpenChanged?.Invoke();
         opened.ShowAt(shot.Monitor.Bounds);
         opened.Activate(); // typing and the keyboard shortcuts need the focus
         Native.SetForegroundWindow(Native.Handle(opened));

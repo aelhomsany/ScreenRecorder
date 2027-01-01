@@ -12,6 +12,7 @@ internal sealed class App : Application
     private readonly Recorder recorder;
     private readonly MenuPanel panel;
     private readonly TrayIcon icon;
+    private readonly FloatingBar bar;
     private bool quitting;
 
     [STAThread]
@@ -51,13 +52,14 @@ internal sealed class App : Application
         recorder = new Recorder(settings);
         panel = new MenuPanel(recorder, new LoginItem(settings), () => _ = Quit());
         icon = new TrayIcon(recorder, panel.Toggle);
+        bar = new FloatingBar(recorder, panel.Toggle);
         recorder.PropertyChanged += (_, change) =>
         {
             // Something went wrong while the panel was closed, so say it.
             if (change.PropertyName == nameof(Recorder.State) && recorder is { State: RecorderState.Idle, ErrorMessage: not null } && !quitting) panel.ShowPanel();
         };
         SessionEnding += (_, _) => recorder.FinishNow();
-        Exit += (_, _) => { icon.Dispose(); recorder.Dispose(); };
+        Exit += (_, _) => { bar.Close(); icon.Dispose(); recorder.Dispose(); };
         Log.Info($"Started {typeof(App).Assembly.GetName().Version} on Windows {Environment.OSVersion.Version}");
     }
 

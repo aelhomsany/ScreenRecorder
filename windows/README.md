@@ -11,7 +11,9 @@ notification area (next to the clock) and needs Windows 10 version 2004 or later
 - Screenshots of a display, window or area, with a 3/5/10 s delay, saved as PNG and/or copied
 - Annotate in place: arrow, rectangle, ellipse, pen, highlighter, text, numbered steps and pixelate
   (keys V A R O P H T N B), undo/redo, then Save (Enter), Copy (Ctrl+C) or Discard (Esc)
-- A floating bar with the timer, Pause, Stop and Discard, never in the recording
+- A small bar that stays on top of other windows, with Record, Area and Screenshot, so you don't need the
+  notification area. Drag it anywhere; its × or "Floating bar" in the panel turns it off
+- While recording, a floating bar with the timer, Pause, Stop and Discard, never in the recording
 
 | Hotkey | |
 |--------|---|

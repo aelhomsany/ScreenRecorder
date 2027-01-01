@@ -91,12 +91,7 @@ public sealed class Recorder : INotifyPropertyChanged, IDisposable
                 missing.Add($"Ctrl+Alt+Win+{key}");
         }
         Add(Key.R, () => _ = Toggle());
-        Add(Key.A, () =>
-        {
-            if (State != RecorderState.Idle) return;
-            Settings.Source = CaptureSource.Area;
-            _ = Start();
-        });
+        Add(Key.A, () => _ = RecordArea());
         Add(Key.P, () => _ = TogglePause());
         Add(Key.S, () => _ = TakeScreenshot(pickArea: true));
         MissingHotKeys = missing;
@@ -211,6 +206,21 @@ public sealed class Recorder : INotifyPropertyChanged, IDisposable
         RecorderState.Recording or RecorderState.Paused => Stop(),
         _ => CancelCountdown(),
     };
+
+    public Task RecordArea()
+    {
+        if (State != RecorderState.Idle) return Task.CompletedTask;
+        Settings.Source = CaptureSource.Area;
+        return Start();
+    }
+
+    public Task RecordDisplay(MonitorInfo monitor)
+    {
+        if (State != RecorderState.Idle) return Task.CompletedTask;
+        Settings.Source = CaptureSource.Display;
+        SelectedDisplay = monitor.DeviceName;
+        return Start();
+    }
 
     public Task TogglePause() => State switch
     {

@@ -64,6 +64,12 @@ public sealed class Settings : INotifyPropertyChanged
     public int? BubbleX { get; set => Set(ref field, value); }
     public int? BubbleY { get; set => Set(ref field, value); }
 
+    /// <summary>Keep a small bar with the capture buttons on top of other windows.</summary>
+    public bool FloatingBar { get; set => Set(ref field, value); } = true;
+    /// <summary>The middle of the bar, once it's been moved.</summary>
+    public int? BarX { get; set => Set(ref field, value); }
+    public int? BarY { get; set => Set(ref field, value); }
+
     /// <summary>"Open at sign-in" is turned on once, the first time the installed app runs; after that it's the user's choice.</summary>
     public bool LoginItemDefaultApplied { get; set => Set(ref field, value); }
 

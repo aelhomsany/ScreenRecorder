@@ -7,7 +7,7 @@ namespace ScreenRecorder.UI;
 public enum IconKind
 {
     None, Video, Camera, Display, Window, Area, Record, Stop, Pause, Play, Return, Refresh, Folder, Warning, Photo, Film,
-    Search, Close, Trash, Open, Pen, Undo, Redo, Copy, Check, Move, Select, Arrow, Rectangle, Ellipse, Highlighter, Text, Step, Pixelate, Hourglass,
+    Search, Close, Trash, Open, Pen, Undo, Redo, Copy, Check, Move, Select, Arrow, Rectangle, Ellipse, Highlighter, Text, Step, Pixelate, Hourglass, Grip, More,
 }
 
 /// <summary>A one-color symbol: from Windows' own icon font, or drawn here where that has none that fits.</summary>
@@ -50,6 +50,7 @@ public sealed class Icon : FrameworkElement
         IconKind.Redo => '\uE7A6',
         IconKind.Copy => '\uE8C8',
         IconKind.Highlighter => '\uE7E6',
+        IconKind.More => '\uE712',
         _ => '\0',
     };
 
@@ -73,6 +74,7 @@ public sealed class Icon : FrameworkElement
         IconKind.Text => ("M3,5 V3 H13 V5 M8,3 V13.2 M6,13.2 H10", null),
         IconKind.Step => ("M8,1.6 A6.4,6.4 0 1 1 7.99,1.6 Z M6.6,6.3 L8.4,5 V11", null),
         IconKind.Pixelate => (null, "M2,2 H6 V6 H2 Z M10,2 H14 V6 H10 Z M6,6 H10 V10 H6 Z M2,10 H6 V14 H2 Z M10,10 H14 V14 H10 Z"),
+        IconKind.Grip => (null, "M4.5,2 H6.5 V4 H4.5 Z M9.5,2 H11.5 V4 H9.5 Z M4.5,7 H6.5 V9 H4.5 Z M9.5,7 H11.5 V9 H9.5 Z M4.5,12 H6.5 V14 H4.5 Z M9.5,12 H11.5 V14 H9.5 Z"),
         IconKind.Hourglass => ("M3.5,2 H12.5 M3.5,14 H12.5 M5,2 C5,6 8,6.6 8,8 C8,9.4 5,10 5,14 M11,2 C11,6 8,6.6 8,8 C8,9.4 11,10 11,14", null),
         _ => (null, null),
     };
