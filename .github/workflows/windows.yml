@@ -73,10 +73,19 @@ jobs:
           Stop-Process $app
       - name: install.bat
         shell: pwsh
+        timeout-minutes: 3
         run: |
           $exe = "$env:LOCALAPPDATA\Programs\ScreenRecorder\ScreenRecorder.exe"
           $link = "$([Environment]::GetFolderPath('Programs'))\Screen Recorder.lnk"
-          function Install { cmd /c "`"$setup\install.bat`" < nul" | Out-Host; $LASTEXITCODE }
+          # Not through a pipe: the app it opens would keep that open.
+          $n = 0
+          function Install {
+            $script:n++
+            $run = Start-Process cmd "/c `"`"$setup\install.bat`" < nul > setup$n.txt 2>&1`"" -PassThru -NoNewWindow
+            if (-not $run.WaitForExit(60000)) { throw "It didn't finish" }
+            Get-Content "setup$n.txt" | Out-Host
+            $run.ExitCode
+          }
           function Running { @(Get-Process ScreenRecorder -ErrorAction Ignore | Where-Object Path -eq $exe).Count }
           # A folder with a space and an ampersand in its name, like a real one can have.
           $setup = "$env:RUNNER_TEMP\My PC & setup"
