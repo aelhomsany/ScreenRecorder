@@ -31,7 +31,8 @@ internal sealed class RecordingSession : IDisposable
     private Picture? pending, current;
     private TaskCompletionSource? firstFrame;
     private bool stopping, failed;
-    private long lastTime = -1;
+    private long lastTime = -1; // the last frame's timestamp
+    private long nextDue;       // when the frame rate allows the next one
     private int dropped, written;
 
     /// <summary>Raised once, on a background thread, if the recording can't go on (e.g. the window was closed).</summary>
@@ -50,7 +51,9 @@ internal sealed class RecordingSession : IDisposable
         try
         {
             capture = NewCapture();
-            var source = options.Crop ?? new PixelRect(0, 0, capture.Size.Width, capture.Size.Height);
+            // The capture's own first size for a window can include its invisible resize borders.
+            var frame = options.Target.IsWindow ? Native.VisibleFrame(options.Target.Handle) : default;
+            var source = options.Crop ?? (frame.IsEmpty ? new PixelRect(0, 0, capture.Size.Width, capture.Size.Height) : frame);
             Size = VideoQualityExtensions.OutputSize(source.Width, source.Height);
             var hasAudio = options.SystemAudio || options.Microphone;
             writer = MovieWriter.Create(device, path, Size.Width, Size.Height, options.Fps, options.Quality, options.Hevc, hasAudio);
@@ -184,13 +187,14 @@ internal sealed class RecordingSession : IDisposable
                             Monitor.Wait(gate);
                             continue;
                         }
-                        // A new picture waits only until it's far enough from the last one for the frame rate.
-                        var due = lastTime < 0 ? 0 : lastTime + (pending != null ? frameDuration * 3 / 4 : RepeatInterval);
+                        var due = lastTime < 0 ? 0 : pending != null ? nextDue : lastTime + RepeatInterval;
                         var wait = due - timeline.Position;
                         if (wait <= 0) break;
                         Monitor.Wait(gate, (int)Math.Clamp(wait / 10_000, 1, 500));
                     }
                     time = timeline.Position;
+                    // Steady steps keep the average at the chosen rate; after a gap they start over.
+                    nextDue = time < nextDue + frameDuration ? nextDue + frameDuration : time + frameDuration * 3 / 4;
                     if (pending != null)
                     {
                         // Use the moment the picture was on screen rather than when we got to it.
@@ -203,6 +207,9 @@ internal sealed class RecordingSession : IDisposable
                     picture = current!;
                 }
                 Write(picture, time);
+
+                // Windows doesn't reliably say that a captured window is gone; its last picture would go on forever.
+                if (options.Target.IsWindow && !Native.IsWindow(options.Target.Handle)) throw new InvalidOperationException("the window was closed.");
             }
         }
         catch (Exception error) { Fail(error); }
@@ -247,6 +254,8 @@ internal sealed class RecordingSession : IDisposable
     // MARK: Finishing
 
     /// <summary>Ends the recording and completes the file. Throws if there's nothing usable in it.</summary>
+    public int FrameCount => written;
+
     public Task FinishAsync() => Task.Run(() =>
     {
         StopCapturing();

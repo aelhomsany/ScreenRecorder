@@ -18,6 +18,7 @@ internal static class Program
 
         // Everything async continues on this thread, like in the app.
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+        App.LoadStyles(new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown });
         var frame = new DispatcherFrame();
         var report = new Report(output);
         _ = RunAll();
@@ -26,7 +27,7 @@ internal static class Program
 
         async Task RunAll()
         {
-            (string Name, Func<Report, Task> Run)[] groups = [("capture", CaptureTests.Run), ("audio", AudioTests.Run)];
+            (string Name, Func<Report, Task> Run)[] groups = [("capture", CaptureTests.Run), ("audio", AudioTests.Run), ("ui", UiTests.Run), ("app", AppTests.Run)];
             foreach (var (name, run) in groups)
             {
                 if (only != null && only != name) continue;
@@ -62,6 +63,15 @@ internal sealed class Report(string folder)
     public static void Require(bool condition, string message)
     {
         if (!condition) throw new InvalidOperationException(message);
+    }
+
+    public static async Task Until(Func<bool> condition, string what, int milliseconds = 8000)
+    {
+        for (var waited = 0; !condition(); waited += 50)
+        {
+            Require(waited < milliseconds, $"waited too long: {what}");
+            await Task.Delay(50);
+        }
     }
 
     public int Finish()

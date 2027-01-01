@@ -33,6 +33,22 @@ jobs:
         run: dotnet build SmokeTest -c Release
       - name: Smoke test
         run: dotnet run --project SmokeTest -c Release --no-build -- smoke-test
+      - name: Build the app
+        if: ${{ !cancelled() }}
+        run: dotnet publish ScreenRecorder -c Release -r win-x64 -o dist
+      - name: Start the app twice
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          Remove-Item "$env:LOCALAPPDATA\ScreenRecorder\log.txt" -ErrorAction Ignore
+          $app = Start-Process dist\ScreenRecorder.exe -PassThru
+          Start-Sleep 15
+          $second = Start-Process dist\ScreenRecorder.exe -PassThru
+          if (-not $second.WaitForExit(15000)) { throw "A second copy keeps running" }
+          Get-Content "$env:LOCALAPPDATA\ScreenRecorder\log.txt"
+          if ($app.HasExited) { throw "The app closed with code $($app.ExitCode)" }
+          if (Select-String "error" "$env:LOCALAPPDATA\ScreenRecorder\log.txt") { throw "The log has errors" }
+          Stop-Process $app
       - uses: actions/upload-artifact@v7
         if: always()
         with:

@@ -12,7 +12,7 @@ namespace ScreenRecorder.SmokeTest;
 /// <summary>Screenshots and recordings of a window whose colors and movement are known.</summary>
 internal static class CaptureTests
 {
-    private static readonly Color Background = Color.FromRgb(0x20, 0x60, 0xC0), Block = Color.FromRgb(0xE0, 0x40, 0x20);
+    public static readonly Color Background = Color.FromRgb(0x20, 0x60, 0xC0), Block = Color.FromRgb(0xE0, 0x40, 0x20);
 
     public static async Task Run(Report report)
     {
@@ -98,17 +98,24 @@ internal static class CaptureTests
         await session.FinishAsync();
         var duration = await Duration(path);
         Report.Require(Math.Abs(duration - expected) < 0.3, $"it lasts {duration:0.00} s instead of {expected:0.00} s");
-        return $"{session.Size.Width}×{session.Size.Height}, {duration:0.00} s, {new FileInfo(path).Length / 1024} KB, {session.Encoder}";
+        var rate = session.FrameCount / duration;
+        Report.Require(rate <= options.Fps * 1.1, $"{rate:0} pictures per second instead of {options.Fps}");
+        if (options.Target.IsWindow)
+        {
+            var frame = Native.VisibleFrame(options.Target.Handle);
+            Report.Require(Math.Abs(session.Size.Width - frame.Width) < 2 && Math.Abs(session.Size.Height - frame.Height) < 2, $"{session.Size} instead of {frame.Width}×{frame.Height}");
+        }
+        return $"{session.Size.Width}×{session.Size.Height}, {duration:0.00} s at {rate:0} fps, {new FileInfo(path).Length / 1024} KB, {session.Encoder}";
     });
 
-    private static async Task<double> Duration(string path)
+    public static async Task<double> Duration(string path)
     {
         var file = await StorageFile.GetFileFromPathAsync(path);
         return (await file.Properties.GetVideoPropertiesAsync()).Duration.TotalSeconds;
     }
 
     /// <summary>A block going from left to right every 2 seconds.</summary>
-    private static Window TestWindow()
+    public static Window TestWindow()
     {
         var block = new Rectangle { Width = 80, Height = 80, Fill = new SolidColorBrush(Block) };
         var canvas = new Canvas { Background = new SolidColorBrush(Background), Children = { block } };
