@@ -107,3 +107,35 @@ jobs:
           if ((Running) -ne 1) { throw "The app isn't running after the update" }
           Get-Process ScreenRecorder | Stop-Process
           exit 0
+
+  # What people download from the latest release still installs: the zip, and install.bat by itself.
+  download:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+        file: [ScreenRecorder-Windows.zip, install.bat]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - name: Download, install and run
+        shell: pwsh
+        run: |
+          $file = "${{ matrix.file }}"
+          curl.exe -fsSL -o $file "https://github.com/${{ github.repository }}/releases/latest/download/$file"
+          if ($LASTEXITCODE -ne 0) { throw "The download failed" }
+          New-Item setup -ItemType Directory | Out-Null
+          if ($file -like "*.zip") { Expand-Archive $file setup } else { Move-Item $file setup }
+          $run = Start-Process cmd '/c "setup\install.bat < nul > setup.txt 2>&1"' -PassThru -NoNewWindow
+          if (-not $run.WaitForExit(120000)) { throw "It didn't finish" }
+          Get-Content setup.txt
+          if ($run.ExitCode -ne 0) { throw "It failed" }
+          Start-Sleep 8
+          $app = @(Get-Process ScreenRecorder -ErrorAction Ignore)
+          if ($app.Count -ne 1) { throw "$($app.Count) copies are running" }
+          Get-FileHash $app[0].Path | Format-List
+          if (Test-Path "$env:TEMP\ScreenRecorder-download.exe") { throw "The download was left behind" }
+          Stop-Process $app
