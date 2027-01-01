@@ -24,7 +24,8 @@ Recordings go to `Videos\ScreenRecorder`, screenshots to `Pictures\ScreenRecorde
 
 ## Install
 
-Extract `ScreenRecorder-Windows.zip` and double-click `install.bat`. It needs nothing else, not even admin
+Download [`ScreenRecorder-Windows.zip`](https://github.com/aelhomsany/ScreenRecorder/releases/latest/download/ScreenRecorder-Windows.zip),
+extract it and double-click `install.bat`. It needs nothing else, not even admin
 rights. To update, choose Quit in the panel and do the same with the new zip.
 
 ## Build
