@@ -71,3 +71,30 @@ jobs:
           if ($app.Count -ne 1) { throw "$($app.Count) copies are running" }
           if (Select-String " error " $log) { throw "The log has errors" }
           Stop-Process $app
+      - name: install.bat
+        shell: pwsh
+        run: |
+          $exe = "$env:LOCALAPPDATA\Programs\ScreenRecorder\ScreenRecorder.exe"
+          $link = "$([Environment]::GetFolderPath('Programs'))\Screen Recorder.lnk"
+          function Install { cmd /c "`"$setup\install.bat`" < nul" | Out-Host; $LASTEXITCODE }
+          function Running { @(Get-Process ScreenRecorder -ErrorAction Ignore | Where-Object Path -eq $exe).Count }
+          # A folder with a space and an ampersand in its name, like a real one can have.
+          $setup = "$env:RUNNER_TEMP\My PC & setup"
+          New-Item $setup -ItemType Directory | Out-Null
+          Copy-Item install.bat, dist\ScreenRecorder.exe $setup
+          Start-Sleep 2
+          Remove-Item (Split-Path $exe), $link -Recurse
+          if ((Install) -ne 0) { throw "It failed" }
+          Start-Sleep 8
+          if ((Running) -ne 1) { throw "The app isn't running" }
+          if ((Get-FileHash $exe).Hash -ne (Get-FileHash dist\ScreenRecorder.exe).Hash) { throw "It installed something else" }
+          if ((New-Object -ComObject WScript.Shell).CreateShortcut($link).TargetPath -ne $exe) { throw "The shortcut is wrong" }
+          # It can't replace a running copy, and says so.
+          if ((Install) -ne 1) { throw "It should have failed while the app is running" }
+          Get-Process ScreenRecorder | Stop-Process
+          Start-Sleep 2
+          if ((Install) -ne 0) { throw "Updating failed" }
+          Start-Sleep 5
+          if ((Running) -ne 1) { throw "The app isn't running after the update" }
+          Get-Process ScreenRecorder | Stop-Process
+          exit 0

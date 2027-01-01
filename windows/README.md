@@ -22,7 +22,12 @@ notification area (next to the clock) and needs Windows 10 version 2004 or later
 
 Recordings go to `Videos\ScreenRecorder`, screenshots to `Pictures\ScreenRecorder` or a folder you choose.
 
-## Build and install
+## Install
+
+Extract `ScreenRecorder-Windows.zip` and double-click `install.bat`. It needs nothing else, not even admin
+rights. To update, choose Quit in the panel and do the same with the new zip.
+
+## Build
 
 On Windows, with the [.NET 10 SDK](https://dotnet.microsoft.com/download) (`winget install Microsoft.DotNet.SDK.10`):
 
@@ -30,12 +35,12 @@ On Windows, with the [.NET 10 SDK](https://dotnet.microsoft.com/download) (`wing
 powershell -ExecutionPolicy Bypass -File build.ps1 -Install
 ```
 
-That puts it in `%LOCALAPPDATA%\Programs\ScreenRecorder` and the Start menu. It then opens when you
+Like `install.bat`, that puts it in `%LOCALAPPDATA%\Programs\ScreenRecorder` and the Start menu. It then opens when you
 sign in; turn that off in its panel. `-Run` only builds and opens it.
 
-`./build.sh` makes the same `dist/ScreenRecorder.exe` on a Mac or Linux PC. That one file is the whole
-app: copy it to a Windows PC and open it. It isn't signed, so SmartScreen warns about it the first
-time when it was downloaded (More info → Run anyway).
+`./build.sh` makes the same `dist/ScreenRecorder.exe`, and the zip, on a Mac or Linux PC. That exe is the whole
+app. It isn't signed, so Windows may warn about it or `install.bat` when they were downloaded
+(More info → Run anyway).
 
 ## Differences from the Mac app
 
