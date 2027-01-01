@@ -28,7 +28,7 @@ public partial class MenuPanel : Window
         recorder.PropertyChanged += (_, change) =>
         {
             if (change.PropertyName == nameof(Recorder.State)
-                && recorder.State is RecorderState.SelectingArea or RecorderState.CountingDown or RecorderState.Recording or RecorderState.Capturing) HidePanel();
+                && recorder.State is RecorderState.SelectingArea or RecorderState.CountingDown or RecorderState.Starting or RecorderState.Recording or RecorderState.Capturing) HidePanel();
         };
         SourceInitialized += (_, _) =>
         {

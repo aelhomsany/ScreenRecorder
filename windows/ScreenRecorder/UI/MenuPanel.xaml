@@ -12,6 +12,7 @@
     <Style TargetType="CheckBox" BasedOn="{StaticResource Check}"><Setter Property="Margin" Value="0,9,0,0" /></Style>
     <Style TargetType="ComboBox" BasedOn="{StaticResource Combo}" />
     <Style TargetType="Button" BasedOn="{StaticResource SmallButton}" />
+    <Style TargetType="ScrollBar" BasedOn="{StaticResource SlimScrollBar}" />
   </Window.Resources>
 
   <!-- The window is as tall as the screen and mostly see-through; the panel sits at the taskbar's end of it. -->
@@ -20,7 +21,7 @@
       <Border.Effect><DropShadowEffect BlurRadius="14" ShadowDepth="2" Direction="270" Opacity="0.35" /></Border.Effect>
     </Border>
     <Border Margin="12" CornerRadius="12" BorderThickness="1" BorderBrush="{DynamicResource Edge}" Background="{DynamicResource Background}" TextElement.Foreground="{DynamicResource Text}">
-      <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False">
+      <ScrollViewer x:Name="Scroller" Template="{StaticResource OverlayScroller}" VerticalScrollBarVisibility="Auto" Focusable="False">
         <StackPanel Margin="14">
 
           <DockPanel>

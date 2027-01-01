@@ -136,6 +136,19 @@ internal static class Native
     [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(nint hwnd, int attribute, out RECT value, int size);
     [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(nint hwnd, int attribute, out int value, int size);
 
+    [DllImport("dwmapi.dll")] private static extern int DwmEnableBlurBehindWindow(nint hwnd, ref DWM_BLURBEHIND blur);
+    [DllImport("gdi32.dll")] private static extern nint CreateRectRgn(int left, int top, int right, int bottom);
+    [DllImport("gdi32.dll")] private static extern bool DeleteObject(nint handle);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct DWM_BLURBEHIND
+    {
+        public uint Flags;
+        [MarshalAs(UnmanagedType.Bool)] public bool Enable;
+        public nint Region;
+        [MarshalAs(UnmanagedType.Bool)] public bool TransitionOnMaximized;
+    }
+
     [DllImport("kernel32.dll")] private static extern nint OpenProcess(uint access, bool inherit, uint processId);
     [DllImport("kernel32.dll")] private static extern bool CloseHandle(nint handle);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern bool QueryFullProcessImageName(nint process, uint flags, StringBuilder name, ref int size);
@@ -193,6 +206,19 @@ internal static class Native
     /// <summary>Keeps one of our own windows out of (or puts it back into) recordings and screenshots.</summary>
     public static bool SetExcludedFromCapture(nint hwnd, bool excluded) =>
         SetWindowDisplayAffinity(hwnd, excluded ? WDA_EXCLUDEFROMCAPTURE : WDA_NONE);
+
+    /// <summary>Makes the see-through parts of a window without AllowsTransparency really see-through.</summary>
+    public static void BlendWithDesktop(Window window)
+    {
+        var hwnd = Handle(window);
+        HwndSource.FromHwnd(hwnd)!.CompositionTarget!.BackgroundColor = System.Windows.Media.Colors.Transparent;
+        // Blurring an empty region turns on the alpha channel without blurring anything.
+        var region = CreateRectRgn(0, 0, -1, -1);
+        var blur = new DWM_BLURBEHIND { Flags = 1 | 2 /* DWM_BB_ENABLE | DWM_BB_BLURREGION */, Enable = true, Region = region };
+        var result = DwmEnableBlurBehindWindow(hwnd, ref blur);
+        if (result < 0) Log.Info($"{window.GetType().Name} can't be see-through: 0x{result:X8}");
+        DeleteObject(region);
+    }
 
     /// <summary>
     /// Puts a window exactly at `rect`. It's done twice because moving to a display with a different

@@ -241,6 +241,7 @@ public sealed class Recorder : INotifyPropertyChanged, IDisposable
             if (Settings.Countdown && !await RunCountdown(3, bounds)) return;
 
             State = RecorderState.Starting;
+            await Task.Delay(100); // until the panel and the countdown are really off the screen
             outputPath = Files.NewPath(Files.RecordingsFolder, "Recording", ".mp4");
             // Written under a hidden temporary name, so a half-finished file never looks like a recording.
             var work = Path.Combine(Files.RecordingsFolder, $".recording-{Guid.NewGuid():N}.mp4");

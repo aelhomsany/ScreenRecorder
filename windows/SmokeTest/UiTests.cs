@@ -119,17 +119,45 @@ internal static class UiTests
         await Task.Delay(500);
         var frame = Native.VisibleFrame(Native.Handle(window));
         using var recorder = NewRecorder(report, "overlay-settings.json");
+        var bubble = new CameraBubble.BubbleWindow(recorder.Settings);
         var (countdown, border, controls) = (new CountdownOverlay(), new AreaBorder(), new RecordingControls(recorder));
         await report.Check("floating controls aren't captured", async () =>
         {
+            Task<BitmapSource> Grab() => ScreenCapture.GrabAsync(CaptureTarget.Display(monitor), showCursor: false);
+            void Expect(BitmapSource image, int x, int y, bool clear, string problem)
+            {
+                var color = CaptureTests.Pixel(image, x - monitor.Bounds.X, y - monitor.Bounds.Y);
+                Report.Require(CaptureTests.Distance(color, CaptureTests.Background) <= 3 == clear, $"{problem} ({color})");
+            }
+            // Low in the window, where the block doesn't come by.
+            var place = new PixelRect(frame.Right - 130, frame.Bottom - 130, 110, 110);
+            bubble.ShowAt(place);
+            controls.ShowAt(new(frame.X + 20, frame.Bottom - 80, controls.FittingSize(monitor).Width, controls.FittingSize(monitor).Height));
+            await Task.Delay(500);
+            var (stopX, stopY) = (controls.Frame.Right - (int)(28 * monitor.Scale), controls.Frame.MidY);
+            var image = await Grab();
+            Expect(image, place.MidX, place.MidY, false, "the camera bubble isn't in the recording");
+            Expect(image, place.X + 3, place.Y + 3, true, "the camera bubble's corner isn't see-through");
+            Expect(image, stopX, stopY, true, "the controls are in the picture");
+            Native.SetExcludedFromCapture(Native.Handle(bubble), true); // as for a screenshot
+            Native.SetExcludedFromCapture(Native.Handle(controls), false);
+            await Task.Delay(500);
+            image = await Grab();
+            Expect(image, place.MidX, place.MidY, true, "the camera bubble is in a screenshot");
+            Expect(image, stopX, stopY, false, "the controls aren't where they should be");
+            Expect(image, controls.Frame.X + 2, controls.Frame.Y + 2, true, "the room around the controls isn't see-through");
+            bubble.Close();
+
+            countdown.Show(3, frame);
+            await Task.Delay(300);
+            countdown.Hide();
+            await Task.Delay(100); // as before a recording
+            Expect(await Grab(), frame.MidX, frame.MidY + 70, true, "the countdown is in the picture");
+
             countdown.Show(3, frame);
             border.Show(frame, monitor.Scale);
             controls.Show(frame, monitor);
-            await Task.Delay(500);
-            var image = await ScreenCapture.GrabAsync(CaptureTarget.Display(monitor), showCursor: false);
-            // Beside the big number, where the block doesn't come by.
-            var color = CaptureTests.Pixel(image, frame.MidX - monitor.Bounds.X, frame.MidY - monitor.Bounds.Y + 70);
-            Report.Require(CaptureTests.Distance(color, CaptureTests.Background) <= 3, $"the countdown is in the picture ({color})");
+            await Task.Delay(300);
 
             var overlays = Application.Current.Windows.OfType<OverlayWindow>().Where(overlay => overlay.IsVisible).ToList();
             Report.Require(overlays.Count >= 3, $"only {overlays.Count} overlays are visible");

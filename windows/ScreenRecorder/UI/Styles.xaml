@@ -75,6 +75,46 @@
   </Style>
 
   <!-- The panel. Its colors (Text, Secondary, Control…) come from Theme.Apply. -->
+  <!-- A slim scroll bar without arrows, drawn over the panel's margin. -->
+  <Style x:Key="SlimScrollBar" TargetType="ScrollBar">
+    <Setter Property="Width" Value="10" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ScrollBar">
+          <Track x:Name="PART_Track" IsDirectionReversed="True">
+            <Track.Thumb>
+              <Thumb MinHeight="30">
+                <Thumb.Template>
+                  <ControlTemplate TargetType="Thumb">
+                    <Border Background="Transparent">
+                      <Border x:Name="Bar" Background="{DynamicResource Secondary}" CornerRadius="2.5" Width="5" Opacity="0.5" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bar" Property="Opacity" Value="0.9" /></Trigger>
+                      <Trigger Property="IsDragging" Value="True"><Setter TargetName="Bar" Property="Opacity" Value="0.9" /></Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </Thumb.Template>
+              </Thumb>
+            </Track.Thumb>
+          </Track>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <ControlTemplate x:Key="OverlayScroller" TargetType="ScrollViewer">
+    <Grid>
+      <ScrollContentPresenter x:Name="PART_ScrollContentPresenter" CanContentScroll="{TemplateBinding CanContentScroll}" />
+      <ScrollBar x:Name="PART_VerticalScrollBar" HorizontalAlignment="Right" Margin="0,12,1,12"
+                 Maximum="{TemplateBinding ScrollableHeight}" ViewportSize="{TemplateBinding ViewportHeight}"
+                 Value="{Binding VerticalOffset, RelativeSource={RelativeSource TemplatedParent}, Mode=OneWay}"
+                 Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}" />
+    </Grid>
+  </ControlTemplate>
+
   <Style x:Key="FocusRing">
     <Setter Property="Control.Template">
       <Setter.Value>

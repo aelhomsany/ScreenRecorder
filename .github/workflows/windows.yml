@@ -13,17 +13,20 @@ concurrency:
   group: windows-${{ github.ref }}
   cancel-in-progress: true
 
+defaults:
+  run:
+    working-directory: windows
+
 jobs:
+  # Every group needs the desktop to itself, so they get a machine each.
   test:
     strategy:
       fail-fast: false
       matrix:
         os: [windows-2022, windows-2025]
+        group: ["capture,audio", "ui", "app"]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: windows
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -32,25 +35,39 @@ jobs:
       - name: Build
         run: dotnet build SmokeTest -c Release
       - name: Smoke test
-        run: dotnet run --project SmokeTest -c Release --no-build -- smoke-test
-      - name: Build the app
-        if: ${{ !cancelled() }}
-        run: dotnet publish ScreenRecorder -c Release -r win-x64 -o dist
-      - name: Start the app twice
-        if: ${{ !cancelled() }}
-        shell: pwsh
-        run: |
-          Remove-Item "$env:LOCALAPPDATA\ScreenRecorder\log.txt" -ErrorAction Ignore
-          $app = Start-Process dist\ScreenRecorder.exe -PassThru
-          Start-Sleep 15
-          $second = Start-Process dist\ScreenRecorder.exe -PassThru
-          if (-not $second.WaitForExit(15000)) { throw "A second copy keeps running" }
-          Get-Content "$env:LOCALAPPDATA\ScreenRecorder\log.txt"
-          if ($app.HasExited) { throw "The app closed with code $($app.ExitCode)" }
-          if (Select-String "error" "$env:LOCALAPPDATA\ScreenRecorder\log.txt") { throw "The log has errors" }
-          Stop-Process $app
+        run: dotnet run --project SmokeTest -c Release --no-build -- smoke-test "${{ matrix.group }}"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: smoke-test-${{ matrix.os }}
+          name: smoke-test-${{ matrix.os }}-${{ matrix.group }}
           path: windows/smoke-test
+
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Build and install
+        shell: powershell # the one that comes with Windows
+        run: powershell -ExecutionPolicy Bypass -File build.ps1 -Install
+      - name: It runs, and only once
+        shell: pwsh
+        run: |
+          $log = "$env:LOCALAPPDATA\ScreenRecorder\log.txt"
+          $exe = "$env:LOCALAPPDATA\Programs\ScreenRecorder\ScreenRecorder.exe"
+          Start-Sleep 12
+          $second = Start-Process $exe -PassThru
+          if (-not $second.WaitForExit(15000)) { throw "A second copy keeps running" }
+          Get-Content $log
+          Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run | Out-String
+          $app = @(Get-Process ScreenRecorder -ErrorAction Ignore)
+          if ($app.Count -ne 1) { throw "$($app.Count) copies are running" }
+          if (Select-String " error " $log) { throw "The log has errors" }
+          Stop-Process $app

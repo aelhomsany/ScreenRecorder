@@ -6,7 +6,7 @@ using ScreenRecorder.SmokeTest;
 // Runs the real app code on a real Windows desktop and checks what comes out. Needs someone signed in
 // (a visible desktop), so it's run by GitHub Actions or by hand:
 //
-//   dotnet run --project SmokeTest [output folder] [name of one group]
+//   dotnet run --project SmokeTest [output folder] [names of groups, e.g. ui,app]
 internal static class Program
 {
     [STAThread]
@@ -14,7 +14,7 @@ internal static class Program
     {
         var output = Path.GetFullPath(args.Length > 0 ? args[0] : "smoke-test");
         Directory.CreateDirectory(output);
-        var only = args.Length > 1 ? args[1] : null;
+        var only = args.Length > 1 ? args[1].Split(',') : null;
 
         // Everything async continues on this thread, like in the app.
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
@@ -30,7 +30,7 @@ internal static class Program
             (string Name, Func<Report, Task> Run)[] groups = [("capture", CaptureTests.Run), ("audio", AudioTests.Run), ("ui", UiTests.Run), ("app", AppTests.Run)];
             foreach (var (name, run) in groups)
             {
-                if (only != null && only != name) continue;
+                if (only != null && !only.Contains(name)) continue;
                 await report.Check($"{name} group", async () => { await run(report); return "done"; });
             }
             frame.Continue = false;

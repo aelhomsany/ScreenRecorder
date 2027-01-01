@@ -11,7 +11,7 @@ namespace ScreenRecorder.UI;
 /// </summary>
 internal class OverlayWindow : Window
 {
-    private readonly bool clickThrough, recorded;
+    private readonly bool clickThrough, recorded, composed;
 
     public OverlayWindow(bool clickThrough = false, bool recorded = false, bool transparent = true)
     {
@@ -19,7 +19,11 @@ internal class OverlayWindow : Window
         this.recorded = recorded;
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
-        AllowsTransparency = transparent;
+        // Windows 10 can't keep WPF's usual see-through ("layered") windows out of recordings, so those that
+        // may be on screen during one let the desktop compositor blend them. Only layered ones can let clicks
+        // through, though: the countdown, which is gone by then, and the border, which is outside the area.
+        composed = transparent && !clickThrough;
+        AllowsTransparency = transparent && clickThrough;
         Background = transparent ? Brushes.Transparent : Brushes.Black;
         ShowInTaskbar = false;
         ShowActivated = false;
@@ -35,7 +39,9 @@ internal class OverlayWindow : Window
         base.OnSourceInitialized(e);
         var hwnd = Native.Handle(this);
         Native.AddExStyle(hwnd, Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE | (clickThrough ? Native.WS_EX_TRANSPARENT : 0));
-        if (!recorded && !Native.SetExcludedFromCapture(hwnd, true)) Log.Info($"{GetType().Name} can't be hidden from recordings");
+        if (composed) Native.BlendWithDesktop(this);
+        if (!recorded && !clickThrough && !Native.SetExcludedFromCapture(hwnd, true)) Log.Info($"{GetType().Name} can't be hidden from recordings: {System.Runtime.InteropServices.Marshal.GetLastPInvokeErrorMessage()}");
+        if (!recorded && clickThrough) Native.SetExcludedFromCapture(hwnd, true); // works on Windows 11
     }
 
     /// <summary>Shows it exactly at `rect`, in physical pixels.</summary>

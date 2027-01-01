@@ -53,7 +53,9 @@ internal sealed class ScreenCapture : IDisposable
         // Windows 11 can hide the yellow outline it draws around what's being captured.
         if (ApiInformation.IsPropertyPresent(SessionType, "IsBorderRequired"))
         {
+#pragma warning disable CA1416 // just checked
             try { session.IsBorderRequired = false; }
+#pragma warning restore CA1416
             catch (Exception error) { Log.Info($"The capture outline can't be hidden: {error.Message}"); }
         }
     }

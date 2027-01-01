@@ -53,7 +53,7 @@ internal sealed class ScreenshotPreview
             Child = new TextBlock { Text = "Annotate", FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White },
         };
         var extras = new Grid { Visibility = Visibility.Hidden, Children = { buttons, label } };
-        var root = new Grid { Margin = new Thickness(Room), Children = { picture, extras } };
+        var root = new Grid { Opacity = 0, Margin = new Thickness(Room), Children = { picture, extras } };
 
         root.MouseEnter += (_, _) => { timer.Stop(); extras.Visibility = Visibility.Visible; };
         root.MouseLeave += (_, _) => { timer.Start(); extras.Visibility = Visibility.Hidden; };
@@ -78,12 +78,12 @@ internal sealed class ScreenshotPreview
             onAnnotate();
         };
 
-        window = new OverlayWindow { Content = root, Opacity = 0 };
+        window = new OverlayWindow { Content = root };
         var (width, height) = window.FittingSize(shot.Monitor);
         var visible = shot.Monitor.WorkArea;
         var inset = (int)(4 * shot.Scale); // plus the room around the picture
         window.ShowAt(new(visible.Right - width - inset, visible.Bottom - height - inset, width, height));
-        window.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(1, TimeSpan.FromSeconds(0.15)));
+        root.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(1, TimeSpan.FromSeconds(0.15)));
         timer.Start();
     }
 
@@ -95,7 +95,7 @@ internal sealed class ScreenshotPreview
         var fade = new DoubleAnimation(0, TimeSpan.FromSeconds(0.2));
         fade.Completed += (_, _) => closing.Close();
         closing.IsHitTestVisible = false;
-        closing.BeginAnimation(UIElement.OpacityProperty, fade);
+        ((UIElement)closing.Content).BeginAnimation(UIElement.OpacityProperty, fade);
     }
 
     /// <summary>A screenshot that was only copied still needs a file to be dragged.</summary>
