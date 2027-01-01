@@ -1,0 +1,40 @@
+name: Windows app
+
+on:
+  push:
+    branches: [main, windows-app]
+    paths: ["windows/**", ".github/workflows/windows.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Build
+        run: dotnet build SmokeTest -c Release
+      - name: Smoke test
+        run: dotnet run --project SmokeTest -c Release --no-build -- smoke-test
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: smoke-test-${{ matrix.os }}
+          path: windows/smoke-test
