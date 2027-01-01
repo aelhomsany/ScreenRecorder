@@ -94,13 +94,18 @@ internal class OverlayWindow : Window
             dragFrame = Frame;
             dragging = CaptureMouse();
         };
-        MouseMove += (_, _) =>
+        void Follow()
         {
             if (!dragging) return;
             Native.GetCursorPos(out var point);
             Native.MoveTo(this, dragFrame.X + point.X - dragStart.X, dragFrame.Y + point.Y - dragStart.Y);
+        }
+        MouseMove += (_, _) => Follow();
+        MouseLeftButtonUp += (_, _) =>
+        {
+            Follow(); // the last move doesn't always arrive
+            ReleaseMouseCapture();
         };
-        MouseLeftButtonUp += (_, _) => ReleaseMouseCapture();
         LostMouseCapture += (_, _) =>
         {
             if (!dragging) return;
