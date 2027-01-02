@@ -206,7 +206,7 @@ public sealed class PanelModel : INotifyPropertyChanged
     public bool HasHotKeyProblem => hotKeyProblem != null;
 
     public string? HotKeyNote =>
-        hotKeyProblem ?? (Capturing != null ? "Press the new keys. Esc cancels, Backspace turns the hotkey off."
+        hotKeyProblem ?? (Capturing != null ? "Press the new keys. Esc cancels, Backspace turns the hotkey off. If nothing happens, another app is using those keys."
         : Recorder.MissingHotKeys.Count == 0 ? null
         : $"{string.Join(", ", Recorder.MissingHotKeys)} {(Recorder.MissingHotKeys.Count == 1 ? "is" : "are")} already used by another app. Choose other keys.");
 
@@ -219,7 +219,7 @@ public sealed class PanelModel : INotifyPropertyChanged
     public void BeginCapture(HotKeyAction action)
     {
         (Capturing, hotKeyProblem) = (action, null);
-        Recorder.HotKeysPaused = true;
+        Recorder.HotKeyCapture = Capture;
         Changed();
     }
 
@@ -227,7 +227,7 @@ public sealed class PanelModel : INotifyPropertyChanged
     {
         if (Capturing == null) return;
         (Capturing, hotKeyProblem) = (null, null);
-        Recorder.HotKeysPaused = false;
+        Recorder.HotKeyCapture = null;
         Changed();
     }
 

@@ -84,8 +84,11 @@ public sealed class Recorder : INotifyPropertyChanged, IDisposable
 
     private readonly List<IDisposable> registrations = [];
 
-    /// <summary>Off while new keys are being chosen, so the current ones can be pressed too.</summary>
-    internal bool HotKeysPaused
+    /// <summary>
+    /// Set while new keys are being chosen. The hotkeys are off then, so the current ones can be pressed too.
+    /// Print Screen comes through here: unless an app registers it, Windows 11 opens the Snipping Tool instead.
+    /// </summary>
+    internal Action<Shortcut>? HotKeyCapture
     {
         get;
         set { if (field != value) { field = value; RegisterHotKeys(); } }
@@ -95,7 +98,12 @@ public sealed class Recorder : INotifyPropertyChanged, IDisposable
     {
         foreach (var registration in registrations) registration.Dispose();
         registrations.Clear();
-        if (HotKeysPaused) return;
+        if (HotKeyCapture is { } capture)
+        {
+            var printScreen = new Shortcut(HotKeyModifiers.None, Key.Snapshot);
+            if (hotKeys.Register(printScreen.Modifiers, printScreen.Key, () => capture(printScreen)) is { } registration) registrations.Add(registration);
+            return;
+        }
         var missing = new List<string>();
         foreach (var action in Enum.GetValues<HotKeyAction>())
         {

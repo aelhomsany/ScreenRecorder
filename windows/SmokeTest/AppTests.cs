@@ -242,21 +242,40 @@ internal static class AppTests
                 await Press(Key.Back);
                 Report.Require(panel.Model.Capturing == null && settings.PauseHotKey == null, "Backspace didn't turn it off");
 
+                // Holding the new keys down repeats them, which mustn't set off the hotkey they've just become.
+                await Choose(HotKeyAction.Record);
+                for (var i = 0; i < 10; i++) { keybd_event((byte)KeyInterop.VirtualKeyFromKey(Key.F9), 0, 0, 0); await Task.Delay(40); }
+                keybd_event((byte)KeyInterop.VirtualKeyFromKey(Key.F9), 0, 2, 0);
+                await Task.Delay(300);
+                Report.Require(settings.RecordHotKey?.Label == "F9" && recorder.State == RecorderState.Idle, $"holding {settings.RecordHotKey?.Label} down: {recorder.State}");
+
+                // Another app takes a hotkey while it's free. Its keys never get to the panel.
+                await Choose(HotKeyAction.Area);
+                await Press(Key.LeftCtrl, Key.LeftShift, Key.F8);
+                Report.Require(settings.AreaHotKey?.Label == "Ctrl+Shift+F8" && recorder.MissingHotKeys.Count == 0, $"it's {settings.AreaHotKey?.Label}");
                 using (var otherApp = new HotKeys())
                 {
-                    Report.Require(otherApp.Register(HotKeyModifiers.Control | HotKeyModifiers.Shift, Key.F8, () => { }) != null, "Ctrl+Shift+F8 is taken here");
                     await Choose(HotKeyAction.Area);
+                    var pressed = 0;
+                    Report.Require(otherApp.Register(HotKeyModifiers.Control | HotKeyModifiers.Shift, Key.F8, () => pressed++) != null, "Ctrl+Shift+F8 is taken here");
                     await Press(Key.LeftCtrl, Key.LeftShift, Key.F8);
-                    Report.Require(recorder.MissingHotKeys.SequenceEqual(["Ctrl+Shift+F8"]) && panel.Model.HotKeyNote!.Contains("another app"), "no word about a hotkey that's taken");
+                    Report.Require(pressed == 1 && panel.Model.Capturing == HotKeyAction.Area && panel.Model.HotKeyNote!.Contains("another app"), "no hint that another app gets the keys");
+                    await Press(Key.Escape);
+                    Report.Require(recorder.MissingHotKeys.SequenceEqual(["Ctrl+Shift+F8"]) && panel.Model.HotKeyNote!.Contains("already used by another app"), $"no word about a hotkey that's taken: {panel.Model.HotKeyNote}");
                 }
                 await Choose(HotKeyAction.Area);
                 panel.HidePanel();
-                Report.Require(panel.Model.Capturing == null && !recorder.HotKeysPaused, "closing the panel doesn't stop waiting for keys");
+                Report.Require(panel.Model.Capturing == null && recorder.HotKeyCapture == null, "closing the panel doesn't stop waiting for keys");
 
                 panel.Model.ResetHotKeysCommand.Execute(null);
                 Report.Require(Enum.GetValues<HotKeyAction>().All(action => settings.HotKey(action) == Shortcut.Default(action)) && recorder.MissingHotKeys.Count == 0, "Reset didn't bring them all back");
                 await Opens("the original hotkey", Key.LeftCtrl, Key.LeftAlt, Key.LWin, Key.S);
                 return "chosen, refused, turned off and reset";
+            }
+            catch
+            {
+                CaptureTests.Save(await ScreenCapture.GrabAsync(CaptureTarget.Display(monitor), showCursor: true), report, "app-hotkeys-failed.png");
+                throw;
             }
             finally
             {

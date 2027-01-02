@@ -33,7 +33,9 @@ internal static class UiTests
             Report.Require(loaded.CopyScreenshot && !loaded.SaveScreenshot, "screenshots would go nowhere");
             Report.Require(loaded.ScreenshotHotKey == settings.ScreenshotHotKey && loaded.AreaHotKey == settings.AreaHotKey && loaded.PauseHotKey == null, "hotkeys were lost");
             Report.Require(loaded.RecordHotKey == Shortcut.Default(HotKeyAction.Record), "an untouched hotkey changed");
-            File.WriteAllText(path, File.ReadAllText(path).Replace("Ctrl+Shift+D5", "Ctrl+What"));
+            var (text, damaged) = (File.ReadAllText(path), File.ReadAllText(path).Replace("D5\"", "What\"")); // "+" is escaped in the file
+            Report.Require(damaged != text, "the hotkey isn't in the file");
+            File.WriteAllText(path, damaged);
             loaded = Settings.Load(path);
             Report.Require(loaded.AreaHotKey == null && loaded.Mode == CaptureMode.Screenshot, "an unreadable hotkey lost the other settings");
             return Task.FromResult($"same after loading; {settings.ScreenshotHotKey.Label}, {settings.AreaHotKey.Label}");
