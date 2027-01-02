@@ -3,11 +3,13 @@ import SwiftUI
 @main
 struct ScreenRecorderApp: App {
     @StateObject private var recorder = Recorder()
+    @StateObject private var loginItem = LoginItem()
 
     var body: some Scene {
         MenuBarExtra {
             MenuView()
                 .environmentObject(recorder)
+                .environmentObject(loginItem)
         } label: {
             MenuBarLabel(recorder: recorder)
         }

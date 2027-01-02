@@ -2,6 +2,7 @@
 # Builds ScreenRecorder.app into ./build.
 #   ./build.sh          build the app
 #   ./build.sh --run    build, then (re)launch it
+#   ./build.sh --install  build, copy it to /Applications, then (re)launch that copy
 # Signing: a stable identity keeps macOS permissions (Screen Recording, Mic) across rebuilds.
 # Uses $CODESIGN_IDENTITY if set, else a keychain certificate named "ScreenRecorder Dev"
 # if one exists, else ad-hoc ("-"), which loses permissions on every rebuild.
@@ -34,7 +35,17 @@ cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 codesign --force --sign "$IDENTITY" --identifier com.aelhomsany.ScreenRecorder "$APP"
 echo "Built $APP (signed with: $IDENTITY)"
 
-if [[ "${1:-}" == "--run" ]]; then
-    pkill -x "$APP_NAME" 2>/dev/null || true
-    open "$APP"
-fi
+case "${1:-}" in
+    --run)
+        pkill -x "$APP_NAME" 2>/dev/null || true
+        open "$APP"
+        ;;
+    --install)
+        INSTALLED="/Applications/$APP_NAME.app"
+        pkill -x "$APP_NAME" 2>/dev/null || true
+        rm -rf "$INSTALLED"
+        ditto "$APP" "$INSTALLED"
+        echo "Installed $INSTALLED"
+        open "$INSTALLED"
+        ;;
+esac

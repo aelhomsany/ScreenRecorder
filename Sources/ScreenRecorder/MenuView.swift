@@ -4,6 +4,7 @@ import SwiftUI
 
 struct MenuView: View {
     @EnvironmentObject private var recorder: Recorder
+    @EnvironmentObject private var loginItem: LoginItem
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -25,11 +26,13 @@ struct MenuView: View {
             }
 
             Divider()
+            loginItemSection
             footer
         }
         .padding(14)
         .frame(width: 320)
         .task { await recorder.refreshSources() }
+        .onAppear { loginItem.refresh() }
         .onChange(of: recorder.state) { _, newState in
             // Get the panel out of the way once area selection, the countdown or recording begins.
             if [.selectingArea, .countingDown, .recording, .capturing].contains(newState) { dismiss() }
@@ -394,6 +397,32 @@ struct MenuView: View {
             }
             .controlSize(.small)
             .help("Show in Finder")
+        }
+    }
+
+    private var loginItemSection: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Toggle("Open at Login", isOn: Binding(get: { loginItem.isEnabled }, set: { loginItem.setEnabled($0) }))
+                .help("Start Screen Recorder in the menu bar when you log in.")
+            if loginItem.needsApproval {
+                HStack(spacing: 6) {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    Text("Turn it on in Login Items").font(.caption)
+                    Spacer()
+                    Button("Open…") { loginItem.openSettings() }
+                        .controlSize(.small)
+                }
+            } else if let message = loginItem.errorMessage {
+                Text(message)
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if !LoginItem.isInstalled {
+                Text("Move Screen Recorder to Applications so it opens at login even when this copy isn't available.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
