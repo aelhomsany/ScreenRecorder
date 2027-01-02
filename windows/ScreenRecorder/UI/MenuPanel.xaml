@@ -207,6 +207,10 @@
               </Style>
             </TextBlock.Style>
           </TextBlock>
+          <DockPanel Margin="24,6,0,0" Visibility="{Binding SnippingToolHasKey, Converter={StaticResource Shown}}">
+            <Button DockPanel.Dock="Right" Content="Open…" Command="{Binding KeyboardSettingsCommand}" ToolTip="Keyboard settings in Windows" VerticalAlignment="Top" />
+            <TextBlock Text="Print Screen opens the Snipping Tool. Turn that off in Windows’ keyboard settings to use it here." Style="{StaticResource Caption}" Foreground="{DynamicResource Warning}" Margin="0,0,10,0" />
+          </DockPanel>
           <CheckBox Content="Floating bar" IsChecked="{Binding Settings.FloatingBar}" ToolTip="Keep a small bar with the capture buttons on top of other windows. It's never in your captures." />
           <CheckBox Content="Open at sign-in" IsChecked="{Binding OpensAtSignIn}" ToolTip="Start Screen Recorder in the notification area when you sign in to Windows." />
           <DockPanel Margin="24,5,0,0" Visibility="{Binding LoginItem.NeedsApproval, Converter={StaticResource Shown}}">

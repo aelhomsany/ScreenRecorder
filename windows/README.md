@@ -24,6 +24,7 @@ notification area (next to the clock) and needs Windows 10 version 2004 or later
 
 To choose others, open **Hotkeys** in the panel, click one and press the new keys. Backspace turns it off.
 Function keys and Print Screen work on their own; other keys need at least two of Ctrl, Alt, Shift and Win.
+In Windows 11, Print Screen opens the Snipping Tool until you turn that off in Settings → Accessibility → Keyboard.
 
 Recordings go to `Videos\ScreenRecorder`, screenshots to `Pictures\ScreenRecorder` or a folder you choose.
 

@@ -44,6 +44,7 @@ public sealed class PanelModel : INotifyPropertyChanged
         LoginSettingsCommand = new ActionCommand(LoginItem.OpenSettings);
         OpenFolderCommand = new ActionCommand(() => Files.OpenFolder(IsScreenshot ? recorder.ScreenshotFolder : Files.RecordingsFolder));
         QuitCommand = new ActionCommand(quit);
+        KeyboardSettingsCommand = new ActionCommand(PrintScreenKey.OpenSettings);
         HotKeysCommand = new ActionCommand(() => { EndCapture(); ShowsHotKeys = !ShowsHotKeys; Changed(); });
         ResetHotKeysCommand = new ActionCommand(() =>
         {
@@ -53,6 +54,7 @@ public sealed class PanelModel : INotifyPropertyChanged
     }
 
     public ICommand StartCommand { get; }
+    public ICommand KeyboardSettingsCommand { get; }
     public ICommand PauseCommand { get; }
     public ICommand StopCommand { get; }
     public ICommand CancelCommand { get; }
@@ -210,6 +212,10 @@ public sealed class PanelModel : INotifyPropertyChanged
         : Recorder.MissingHotKeys.Count == 0 ? null
         : $"{string.Join(", ", Recorder.MissingHotKeys)} {(Recorder.MissingHotKeys.Count == 1 ? "is" : "are")} already used by another app. Choose other keys.");
 
+    /// <summary>Print Screen was chosen, but Windows uses it itself.</summary>
+    public bool SnippingToolHasKey =>
+        HotKeyRows.Any(row => Settings.HotKey(row.Action) is { Key: Key.Snapshot, Modifiers: HotKeyModifiers.None }) && PrintScreenKey.OpensSnippingTool;
+
     public string HotKeyInHeader => Settings.HotKey(IsScreenshot ? HotKeyAction.Screenshot : HotKeyAction.Record)?.Label ?? "";
     public string HotKeyList => string.Join("\n", HotKeyRows.Where(row => Settings.HotKey(row.Action) != null).Select(row => $"{row.Title}: {Settings.HotKey(row.Action)!.Label}"));
     public string? PauseKeys => Settings.PauseHotKey?.Label;
@@ -219,15 +225,15 @@ public sealed class PanelModel : INotifyPropertyChanged
     public void BeginCapture(HotKeyAction action)
     {
         (Capturing, hotKeyProblem) = (action, null);
-        Recorder.HotKeyCapture = Capture;
+        Recorder.BeginChoosingHotKey(Capture);
         Changed();
     }
 
-    public void EndCapture()
+    public void EndCapture(Key chosen = Key.None)
     {
         if (Capturing == null) return;
         (Capturing, hotKeyProblem) = (null, null);
-        Recorder.HotKeyCapture = null;
+        _ = Recorder.EndChoosingHotKey(chosen);
         Changed();
     }
 
@@ -246,7 +252,7 @@ public sealed class PanelModel : INotifyPropertyChanged
         hotKeyProblem = shortcut.Problem ?? (other != null ? $"{shortcut.Label} is already used for “{other.Title}”." : null);
         if (hotKeyProblem != null) { Changed(); return; }
         Settings.SetHotKey(action, shortcut);
-        EndCapture();
+        EndCapture(shortcut.Key);
     }
 }
 

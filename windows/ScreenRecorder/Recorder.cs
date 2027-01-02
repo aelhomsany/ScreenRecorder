@@ -84,24 +84,41 @@ public sealed class Recorder : INotifyPropertyChanged, IDisposable
 
     private readonly List<IDisposable> registrations = [];
 
+    private Action<Shortcut>? captureHotKey;
+    internal bool ChoosingHotKey => captureHotKey != null;
+
     /// <summary>
-    /// Set while new keys are being chosen. The hotkeys are off then, so the current ones can be pressed too.
-    /// Print Screen comes through here: unless an app registers it, Windows 11 opens the Snipping Tool instead.
+    /// Turns the hotkeys off while new keys are being chosen, so the current ones can be pressed too.
+    /// Print Screen is the exception: Windows may keep it from the panel, so it comes as a hotkey.
     /// </summary>
-    internal Action<Shortcut>? HotKeyCapture
+    internal void BeginChoosingHotKey(Action<Shortcut> capture)
     {
-        get;
-        set { if (field != value) { field = value; RegisterHotKeys(); } }
+        captureHotKey = capture;
+        RegisterHotKeys();
+    }
+
+    /// <summary>Turns the hotkeys on again, once the chosen key is up: holding it would set off its new hotkey.</summary>
+    internal async Task EndChoosingHotKey(Key chosen = Key.None)
+    {
+        captureHotKey = null;
+        ReleaseHotKeys();
+        while (chosen != Key.None && Native.GetAsyncKeyState(KeyInterop.VirtualKeyFromKey(chosen)) < 0) await Task.Delay(30);
+        if (!ChoosingHotKey) RegisterHotKeys();
+    }
+
+    private void ReleaseHotKeys()
+    {
+        foreach (var registration in registrations) registration.Dispose();
+        registrations.Clear();
     }
 
     private void RegisterHotKeys()
     {
-        foreach (var registration in registrations) registration.Dispose();
-        registrations.Clear();
-        if (HotKeyCapture is { } capture)
+        ReleaseHotKeys();
+        if (captureHotKey is { } capture)
         {
             var printScreen = new Shortcut(HotKeyModifiers.None, Key.Snapshot);
-            if (hotKeys.Register(printScreen.Modifiers, printScreen.Key, () => capture(printScreen)) is { } registration) registrations.Add(registration);
+            if (hotKeys.Register(printScreen.Modifiers, printScreen.Key, () => { Log.Info("Print Screen came as a hotkey"); capture(printScreen); }) is { } registration) registrations.Add(registration);
             return;
         }
         var missing = new List<string>();

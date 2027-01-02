@@ -1,11 +1,35 @@
 using System.Runtime.InteropServices;
 using System.Windows.Input;
 using System.Windows.Interop;
+using Microsoft.Win32;
 
 namespace ScreenRecorder;
 
 [Flags]
 public enum HotKeyModifiers : uint { None = 0, Alt = 1, Control = 2, Shift = 4, Win = 8 }
+
+/// <summary>In Windows 11, Print Screen opens the Snipping Tool, even when an app has registered it.</summary>
+public static class PrintScreenKey
+{
+    private const string SettingKey = @"Control Panel\Keyboard";
+    private const string SettingName = "PrintScreenKeyForSnippingEnabled";
+
+    public static bool OpensSnippingTool
+    {
+        get
+        {
+            try
+            {
+                using var keyboard = Registry.CurrentUser.OpenSubKey(SettingKey);
+                // On unless it was turned off, since Windows 11 22H2. Windows 10 has it too, off unless it was turned on.
+                return keyboard?.GetValue(SettingName) is int value ? value != 0 : Environment.OSVersion.Version.Build >= 22621;
+            }
+            catch (Exception error) when (error is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return false; }
+        }
+    }
+
+    public static void OpenSettings() => Files.Open("ms-settings:easeofaccess-keyboard");
+}
 
 /// <summary>System-wide hotkeys (RegisterHotKey), delivered on the UI thread.</summary>
 public sealed class HotKeys : IDisposable

@@ -230,10 +230,22 @@ internal static class AppTests
                 await Press(Key.LeftCtrl, Key.LeftAlt, Key.LWin, Key.D);
                 Report.Require(settings.ScreenshotHotKey?.Label == "Ctrl+Alt+Win+D", $"with Win it's {settings.ScreenshotHotKey?.Label}");
                 await Choose(HotKeyAction.Screenshot);
-                await Press(Key.Snapshot);
+                var printScreen = (byte)KeyInterop.VirtualKeyFromKey(Key.Snapshot);
+                keybd_event(printScreen, 0, 0, 0);
+                await Task.Delay(150); // as long as a person takes
+                keybd_event(printScreen, 0, 2, 0);
+                await Task.Delay(300);
                 Report.Require(panel.Model.Capturing == null && settings.ScreenshotHotKey?.Label == "Print Screen", $"Print Screen gave {settings.ScreenshotHotKey?.Label}");
                 Report.Require(recorder.MissingHotKeys.Count == 0, $"taken: {string.Join(", ", recorder.MissingHotKeys)}");
-                await Opens("Print Screen", Key.Snapshot);
+                var snipping = panel.Model.SnippingToolHasKey;
+                Report.Require(snipping == Environment.OSVersion.Version.Build >= 22621, $"the Snipping Tool has the key: {snipping}");
+                if (!snipping) await Opens("Print Screen", Key.Snapshot);
+                else
+                {
+                    await Task.Delay(1500);
+                    await Press(Key.Escape); // closes the Snipping Tool
+                    await Task.Delay(500);
+                }
 
                 await Choose(HotKeyAction.Pause);
                 await Press(Key.Escape);
@@ -265,12 +277,12 @@ internal static class AppTests
                 }
                 await Choose(HotKeyAction.Area);
                 panel.HidePanel();
-                Report.Require(panel.Model.Capturing == null && recorder.HotKeyCapture == null, "closing the panel doesn't stop waiting for keys");
+                Report.Require(panel.Model.Capturing == null && !recorder.ChoosingHotKey, "closing the panel doesn't stop waiting for keys");
 
                 panel.Model.ResetHotKeysCommand.Execute(null);
                 Report.Require(Enum.GetValues<HotKeyAction>().All(action => settings.HotKey(action) == Shortcut.Default(action)) && recorder.MissingHotKeys.Count == 0, "Reset didn't bring them all back");
                 await Opens("the original hotkey", Key.LeftCtrl, Key.LeftAlt, Key.LWin, Key.S);
-                return "chosen, refused, turned off and reset";
+                return $"chosen, refused, turned off and reset; the Snipping Tool has Print Screen: {snipping}";
             }
             catch
             {

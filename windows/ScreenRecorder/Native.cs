@@ -111,6 +111,7 @@ internal static class Native
     [DllImport("user32.dll")] public static extern nint MonitorFromRect(ref RECT rect, uint flags);
     [DllImport("shcore.dll")] public static extern int GetDpiForMonitor(nint monitor, int type, out uint dpiX, out uint dpiY);
     [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT point);
+    [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int key);
 
     [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc callback, nint data);
     [DllImport("user32.dll")] public static extern bool IsWindow(nint hwnd);

@@ -122,6 +122,9 @@ internal static class UiTests
             panel.Model.Capture(new(HotKeyModifiers.Control, Key.C));
             await Picture("hotkeys-refused-light", false, _ => { });
             panel.Model.EndCapture();
+            await Picture("hotkeys-print-screen-light", false, s => s.ScreenshotHotKey = new(HotKeyModifiers.None, Key.Snapshot));
+            recorder.Settings.ScreenshotHotKey = Shortcut.Default(HotKeyAction.Screenshot);
+            panel.Model.EndCapture();
             panel.Model.HotKeysCommand.Execute(null);
             return $"{recorder.Windows.Count} windows: {string.Join("; ", recorder.Windows.Select(w => w.Name))}. Taken hotkeys: {string.Join(", ", recorder.MissingHotKeys)}";
         });
