@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 
 namespace ScreenRecorder.UI;
@@ -17,6 +18,13 @@ public partial class MenuPanel : Window
         DataContext = model = new PanelModel(recorder, loginItem, HidePanel, ShowPanel, quit);
 
         Deactivated += (_, _) => HidePanel();
+        PreviewKeyDown += (_, e) => CaptureKey(e);
+        PreviewKeyUp += (_, e) => { if (RealKey(e) == Key.Snapshot) CaptureKey(e); }; // Print Screen only ever goes up
+        PreviewMouseDown += (_, e) =>
+        {
+            // A click anywhere else gives up on choosing keys.
+            if (model.Capturing != null && !(e.OriginalSource is DependencyObject source && ItemsControl.ContainerFromElement(HotKeyList, source) != null)) model.EndCapture();
+        };
         KeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape) HidePanel();
@@ -38,6 +46,21 @@ public partial class MenuPanel : Window
     }
 
     internal PanelModel Model => model;
+
+    private static Key RealKey(KeyEventArgs e) => e.Key switch { Key.System => e.SystemKey, Key.ImeProcessed => e.ImeProcessedKey, Key.DeadCharProcessed => e.DeadCharProcessedKey, _ => e.Key };
+
+    /// <summary>While a new hotkey is being chosen, every key goes to that.</summary>
+    private void CaptureKey(KeyEventArgs e)
+    {
+        if (model.Capturing == null) return;
+        e.Handled = true;
+        var key = RealKey(e);
+        if (e.IsRepeat || key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin) return;
+        bool Down(Key left, Key right) => Keyboard.IsKeyDown(left) || Keyboard.IsKeyDown(right);
+        model.Capture(new Shortcut(
+            (Down(Key.LeftCtrl, Key.RightCtrl) ? HotKeyModifiers.Control : 0) | (Down(Key.LeftAlt, Key.RightAlt) ? HotKeyModifiers.Alt : 0)
+            | (Down(Key.LeftShift, Key.RightShift) ? HotKeyModifiers.Shift : 0) | (Down(Key.LWin, Key.RWin) ? HotKeyModifiers.Win : 0), key));
+    }
 
     /// <summary>For a click on the icon. That click already closed an open panel by taking the focus away, so it shouldn't open it again.</summary>
     public void Toggle()
@@ -73,6 +96,7 @@ public partial class MenuPanel : Window
     public void HidePanel()
     {
         if (!IsVisible) return;
+        model.EndCapture();
         hiddenAt = Environment.TickCount64;
         Hide();
     }

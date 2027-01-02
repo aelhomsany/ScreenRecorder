@@ -18,7 +18,7 @@ internal sealed class RecordingControls : OverlayWindow
     private readonly Ellipse dot = new() { Width = 9, Height = 9, Fill = Theme.RedBrush };
     private readonly Icon pausedMark = new() { Kind = IconKind.Pause, Size = 10, Foreground = Theme.OrangeBrush };
     private readonly Icon pauseIcon = new() { Size = 12 };
-    private readonly Button pause;
+    private readonly Button pause, stop;
 
     public RecordingControls(Recorder recorder)
     {
@@ -33,10 +33,11 @@ internal sealed class RecordingControls : OverlayWindow
         var discard = Bar.IconButton(IconKind.Trash, "Stop and delete this recording", () => _ = recorder.Discard());
         discard.Foreground = Theme.BarSecondary;
 
+        stop = Bar.PillButton(IconKind.Stop, "Stop", Theme.RedBrush, "", () => _ = recorder.Stop());
+
         Content = Bar.Capsule(new Thickness(14, 5, 5, 5),
             new Grid { Width = 10, VerticalAlignment = VerticalAlignment.Center, Children = { dot, pausedMark } },
-            time, discard, pause,
-            Bar.PillButton(IconKind.Stop, "Stop", Theme.RedBrush, "Stop recording (Ctrl+Alt+Win+R)", () => _ = recorder.Stop()));
+            time, discard, pause, stop);
         MakeDraggable();
         recorder.PropertyChanged += Update;
         Update(null, new(null));
@@ -51,7 +52,8 @@ internal sealed class RecordingControls : OverlayWindow
         dot.Visibility = paused ? Visibility.Collapsed : Visibility.Visible;
         time.Foreground = paused ? Theme.BarSecondary : Brushes.White;
         pauseIcon.Kind = paused ? IconKind.Play : IconKind.Pause;
-        pause.ToolTip = (paused ? "Resume" : "Pause") + " recording (Ctrl+Alt+Win+P)";
+        pause.ToolTip = (paused ? "Resume" : "Pause") + " recording" + recorder.Settings.HotKeyHint(HotKeyAction.Pause);
+        stop.ToolTip = "Stop recording" + recorder.Settings.HotKeyHint(HotKeyAction.Record);
         dot.BeginAnimation(OpacityProperty, recorder.State == RecorderState.Recording
             ? new DoubleAnimation(1, 0.35, TimeSpan.FromSeconds(0.8)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever }
             : null);

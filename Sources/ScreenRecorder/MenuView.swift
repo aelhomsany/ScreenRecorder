@@ -5,6 +5,7 @@ import SwiftUI
 struct MenuView: View {
     @EnvironmentObject private var recorder: Recorder
     @EnvironmentObject private var loginItem: LoginItem
+    @EnvironmentObject private var hotKeys: HotKeySettings
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -26,6 +27,7 @@ struct MenuView: View {
             }
 
             Divider()
+            HotKeySection(hotKeys: hotKeys)
             loginItemSection
             footer
         }
@@ -47,11 +49,17 @@ struct MenuView: View {
                 .foregroundStyle(.red)
             Text("Screen Recorder").font(.headline)
             Spacer()
-            Text(isScreenshotMode ? "Screenshot ⌃⌥⌘S" : "⌃⌥⌘R  ·  Area ⌃⌥⌘A")
+            Text(headerShortcuts)
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                .help("⌃⌥⌘R starts or stops recording. ⌃⌥⌘A selects an area to record. ⌃⌥⌘P pauses or resumes. ⌃⌥⌘S takes a screenshot of a window or area.")
+                .lineLimit(1)
+                .help(HotKeyAction.allCases.compactMap { action in hotKeys.label(action).map { "\(action.title): \($0)" } }.joined(separator: "\n"))
         }
+    }
+
+    private var headerShortcuts: String {
+        if isScreenshotMode { return hotKeys.label(.screenshot).map { "Screenshot \($0)" } ?? "" }
+        return [hotKeys.label(.record), hotKeys.label(.area).map { "Area \($0)" }].compactMap { $0 }.joined(separator: "  ·  ")
     }
 
     private var recordingSection: some View {
@@ -80,7 +88,7 @@ struct MenuView: View {
                         .frame(maxWidth: .infinity)
                 }
                 .controlSize(.large)
-                .help("⌃⌥⌘P")
+                .help(hotKeys.label(.pause) ?? "")
 
                 Button {
                     Task { await recorder.stop() }
@@ -92,7 +100,7 @@ struct MenuView: View {
                 .buttonStyle(.borderedProminent)
                 .tint(.red)
                 .keyboardShortcut(.defaultAction)
-                .help("⌃⌥⌘R")
+                .help(hotKeys.label(.record) ?? "")
             }
         }
     }
@@ -119,7 +127,7 @@ struct MenuView: View {
             HStack(spacing: 10) {
                 ForEach(CaptureMode.allCases) { mode in
                     IconTile(symbol: mode.symbol, title: mode.title, subtitle: mode.subtitle, tint: mode.tint,
-                             isSelected: recorder.mode == mode, help: mode.help) {
+                             isSelected: recorder.mode == mode, help: mode.help + (mode == .screenshot ? hotKeys.hint(.screenshot) : "")) {
                         withAnimation(.snappy(duration: 0.2)) { recorder.mode = mode }
                     }
                 }
@@ -441,6 +449,88 @@ struct MenuView: View {
     }
 }
 
+/// The hotkeys, folded away until they're needed. Click one and press the new keys.
+struct HotKeySection: View {
+    @ObservedObject var hotKeys: HotKeySettings
+    @State var isExpanded = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Button {
+                    hotKeys.endCapture()
+                    withAnimation(.snappy(duration: 0.2)) { isExpanded.toggle() }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                            .frame(width: 14)
+                        Text("Hotkeys")
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Choose the keys for recording and screenshots")
+                Spacer()
+                if isExpanded && !hotKeys.isDefault {
+                    Button("Reset") { hotKeys.reset() }
+                        .controlSize(.small)
+                        .help("Back to the original hotkeys")
+                }
+            }
+
+            if isExpanded {
+                ForEach(HotKeyAction.allCases) { action in
+                    HStack {
+                        Text(action.title)
+                        Spacer()
+                        keys(for: action)
+                    }
+                    .padding(.leading, 20)
+                }
+            }
+
+            if let note {
+                Text(note.text)
+                    .font(.caption)
+                    .foregroundStyle(note.isProblem ? .orange : .secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.leading, 20)
+            }
+        }
+    }
+
+    private func keys(for action: HotKeyAction) -> some View {
+        let isCapturing = hotKeys.capturing == action
+        return Button {
+            if isCapturing { hotKeys.endCapture() } else { hotKeys.beginCapture(action) }
+        } label: {
+            Text(isCapturing ? "Press keys…" : hotKeys.label(action) ?? "None")
+                .foregroundStyle(isCapturing ? Color.accentColor : hotKeys.label(action) == nil ? .secondary : .primary)
+                .lineLimit(1)
+                .frame(width: 96, height: 22)
+                .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 6)
+                        .strokeBorder(isCapturing ? Color.accentColor : .primary.opacity(0.12), lineWidth: isCapturing ? 2 : 1)
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(action.title) hotkey")
+        .help("Click, then press the new keys")
+    }
+
+    private var note: (text: String, isProblem: Bool)? {
+        if let message = hotKeys.message { return (message, true) }
+        if hotKeys.capturing != nil { return ("Press the new keys. Esc cancels, Delete turns the hotkey off.", false) }
+        let failed = hotKeys.failed.compactMap(hotKeys.label)
+        return failed.isEmpty ? nil : ("macOS didn’t accept \(failed.formatted()). Choose other keys.", true)
+    }
+}
+
 extension CaptureMode {
     var symbol: String { self == .video ? "video.fill" : "camera.viewfinder" }
     var subtitle: String { self == .video ? "Record screen & sound" : "Capture a still image" }
@@ -448,7 +538,7 @@ extension CaptureMode {
     var help: String {
         self == .video
             ? "Record a video of your screen, a window or an area"
-            : "Take a screenshot of your screen, a window or an area (⌃⌥⌘S)"
+            : "Take a screenshot of your screen, a window or an area"
     }
 }
 

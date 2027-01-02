@@ -50,6 +50,16 @@ internal static class AppTests
         await Task.Delay(200);
     }
 
+    private static T? Find<T>(DependencyObject parent) where T : DependencyObject
+    {
+        for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(parent, i);
+            if ((child as T ?? Find<T>(child)) is { } found) return found;
+        }
+        return null;
+    }
+
     private static Task HotKey(Key key) => Press(Key.LeftCtrl, Key.LeftAlt, Key.LWin, key);
 
     public static async Task Run(Report report)
@@ -169,6 +179,90 @@ internal static class AppTests
             await Press(Key.Escape);
             await Report.Until(() => !recorder.Picker.Views.Any() && recorder.State == RecorderState.Idle, "it's still open");
             return "closed";
+        });
+
+        await report.Check("choosing hotkeys", async () =>
+        {
+            var panel = new MenuPanel(recorder, new LoginItem(settings), () => { });
+            try
+            {
+                async Task Choose(HotKeyAction action)
+                {
+                    if (!panel.IsVisible) panel.ShowPanel();
+                    await Report.Until(() => GetForegroundWindow() == Native.Handle(panel), "the panel isn't in front");
+                    await Task.Delay(300);
+                    if (!panel.Model.ShowsHotKeys)
+                    {
+                        panel.HotKeysButton.BringIntoView();
+                        await Task.Delay(200);
+                        await Click(panel.HotKeysButton);
+                        Report.Require(panel.Model.ShowsHotKeys, "the list didn't open");
+                    }
+                    var row = (FrameworkElement)panel.HotKeyList.ItemContainerGenerator.ContainerFromIndex((int)action);
+                    row.BringIntoView();
+                    await Task.Delay(200);
+                    await Click(Find<System.Windows.Controls.Button>(row)!);
+                    Report.Require(panel.Model.Capturing == action, $"a click doesn't wait for {action}'s keys");
+                }
+                async Task Opens(string what, params Key[] keys)
+                {
+                    panel.HidePanel();
+                    await Press(keys);
+                    await Report.Until(() => recorder.Picker.Views.Any(), $"{what} didn't open the picker");
+                    await Task.Delay(300);
+                    await Press(Key.Escape);
+                    await Report.Until(() => !recorder.Picker.Views.Any() && recorder.State == RecorderState.Idle, "the picker is still open");
+                }
+
+                await Choose(HotKeyAction.Screenshot);
+                await Press(Key.LeftCtrl, Key.C);
+                Report.Require(panel.Model is { Capturing: not null, HasHotKeyProblem: true }, "Ctrl+C was accepted");
+                await HotKey(Key.R);
+                Report.Require(panel.Model is { Capturing: not null, HasHotKeyProblem: true } && recorder.State == RecorderState.Idle, $"a hotkey that's in use was accepted, or started recording ({recorder.State})");
+                await Press(Key.LeftCtrl, Key.LeftShift, Key.D9);
+                Report.Require(panel.Model.Capturing == null && settings.ScreenshotHotKey?.Label == "Ctrl+Shift+9", $"it's {settings.ScreenshotHotKey?.Label}");
+                await Opens("the new hotkey", Key.LeftCtrl, Key.LeftShift, Key.D9);
+                await HotKey(Key.S);
+                await Task.Delay(500);
+                Report.Require(!recorder.Picker.Views.Any(), "the old hotkey still works");
+
+                await Choose(HotKeyAction.Screenshot);
+                await Press(Key.LeftCtrl, Key.LeftAlt, Key.LWin, Key.D);
+                Report.Require(settings.ScreenshotHotKey?.Label == "Ctrl+Alt+Win+D", $"with Win it's {settings.ScreenshotHotKey?.Label}");
+                await Choose(HotKeyAction.Screenshot);
+                await Press(Key.Snapshot);
+                Report.Require(panel.Model.Capturing == null && settings.ScreenshotHotKey?.Label == "Print Screen", $"Print Screen gave {settings.ScreenshotHotKey?.Label}");
+                Report.Require(recorder.MissingHotKeys.Count == 0, $"taken: {string.Join(", ", recorder.MissingHotKeys)}");
+                await Opens("Print Screen", Key.Snapshot);
+
+                await Choose(HotKeyAction.Pause);
+                await Press(Key.Escape);
+                Report.Require(panel.IsVisible && panel.Model.Capturing == null && settings.PauseHotKey == Shortcut.Default(HotKeyAction.Pause), "Esc changed it, or closed the panel");
+                await Choose(HotKeyAction.Pause);
+                await Press(Key.Back);
+                Report.Require(panel.Model.Capturing == null && settings.PauseHotKey == null, "Backspace didn't turn it off");
+
+                using (var otherApp = new HotKeys())
+                {
+                    Report.Require(otherApp.Register(HotKeyModifiers.Control | HotKeyModifiers.Shift, Key.F8, () => { }) != null, "Ctrl+Shift+F8 is taken here");
+                    await Choose(HotKeyAction.Area);
+                    await Press(Key.LeftCtrl, Key.LeftShift, Key.F8);
+                    Report.Require(recorder.MissingHotKeys.SequenceEqual(["Ctrl+Shift+F8"]) && panel.Model.HotKeyNote!.Contains("another app"), "no word about a hotkey that's taken");
+                }
+                await Choose(HotKeyAction.Area);
+                panel.HidePanel();
+                Report.Require(panel.Model.Capturing == null && !recorder.HotKeysPaused, "closing the panel doesn't stop waiting for keys");
+
+                panel.Model.ResetHotKeysCommand.Execute(null);
+                Report.Require(Enum.GetValues<HotKeyAction>().All(action => settings.HotKey(action) == Shortcut.Default(action)) && recorder.MissingHotKeys.Count == 0, "Reset didn't bring them all back");
+                await Opens("the original hotkey", Key.LeftCtrl, Key.LeftAlt, Key.LWin, Key.S);
+                return "chosen, refused, turned off and reset";
+            }
+            finally
+            {
+                panel.Close();
+                foreach (var action in Enum.GetValues<HotKeyAction>()) settings.SetHotKey(action, Shortcut.Default(action));
+            }
         });
 
         await report.Check("area recording with hotkeys", async () =>

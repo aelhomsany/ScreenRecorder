@@ -10,6 +10,7 @@ struct ScreenRecorderApp: App {
             MenuView()
                 .environmentObject(recorder)
                 .environmentObject(loginItem)
+                .environmentObject(recorder.hotKeys)
         } label: {
             MenuBarLabel(recorder: recorder)
         }

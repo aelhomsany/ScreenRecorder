@@ -147,7 +147,7 @@ final class Recorder: NSObject, ObservableObject {
     private var recordedTime: TimeInterval = 0
     private var segmentStartDate: Date?
     private var timer: Timer?
-    private var hotKeys: [HotKey] = []
+    let hotKeys = HotKeySettings()
     private let recordingControls = RecordingControls()
     private let countdownOverlay = CountdownOverlay()
     private let areaSelector = AreaSelector()
@@ -206,39 +206,24 @@ final class Recorder: NSObject, ObservableObject {
         // A menu bar app has no windows most of the time; don't let macOS quit it as "idle".
         ProcessInfo.processInfo.disableAutomaticTermination("Menu bar recorder stays available")
 
-        // Global hotkeys, delivered by Carbon on the main thread:
-        //   ⌃⌥⌘R  start / stop with the current mode
-        //   ⌃⌥⌘A  select an area and record it
-        //   ⌃⌥⌘P  pause / resume
-        //   ⌃⌥⌘S  screenshot: click a window or part, or drag an area
-        let modifiers = UInt32(controlKey | optionKey | cmdKey)
-        hotKeys = [
-            HotKey(id: 1, keyCode: UInt32(kVK_ANSI_R), modifiers: modifiers) { [weak self] in
-                MainActor.assumeIsolated {
-                    guard let self else { return }
+        // Global hotkeys, delivered by Carbon on the main thread.
+        hotKeys.start { [weak self] action in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                switch action {
+                case .record:
                     Task { await self.toggle() }
-                }
-            },
-            HotKey(id: 2, keyCode: UInt32(kVK_ANSI_A), modifiers: modifiers) { [weak self] in
-                MainActor.assumeIsolated {
-                    guard let self, self.state == .idle else { return }
+                case .area:
+                    guard self.state == .idle else { return }
                     self.source = .area
                     Task { await self.start() }
-                }
-            },
-            HotKey(id: 3, keyCode: UInt32(kVK_ANSI_P), modifiers: modifiers) { [weak self] in
-                MainActor.assumeIsolated {
-                    guard let self else { return }
+                case .pause:
                     Task { await self.togglePause() }
-                }
-            },
-            HotKey(id: 4, keyCode: UInt32(kVK_ANSI_S), modifiers: modifiers) { [weak self] in
-                MainActor.assumeIsolated {
-                    guard let self else { return }
+                case .screenshot:
                     Task { await self.takeScreenshot(pickArea: true) }
                 }
-            },
-        ].compactMap { $0 }
+            }
+        }
     }
 
     var isBusy: Bool { ![.idle, .recording, .paused].contains(state) }

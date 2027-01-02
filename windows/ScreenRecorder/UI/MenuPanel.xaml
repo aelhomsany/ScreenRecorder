@@ -27,8 +27,8 @@
           <DockPanel>
             <ui:Icon Kind="Record" Size="16" Foreground="#FF3B30" VerticalAlignment="Center" />
             <TextBlock Text="Screen Recorder" FontWeight="SemiBold" FontSize="14" Margin="7,0,0,0" VerticalAlignment="Center" />
-            <TextBlock Text="{Binding Shortcuts}" Style="{StaticResource Caption}" HorizontalAlignment="Right" VerticalAlignment="Center"
-                       ToolTip="Ctrl+Alt+Win+R starts or stops recording. Ctrl+Alt+Win+A selects an area to record. Ctrl+Alt+Win+P pauses or resumes. Ctrl+Alt+Win+S takes a screenshot of a window or area." />
+            <TextBlock Text="{Binding HotKeyInHeader}" Style="{StaticResource Caption}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                       ToolTip="{Binding HotKeyList}" />
           </DockPanel>
 
           <!-- While recording -->
@@ -40,10 +40,10 @@
               <TextBlock Text="Paused" Foreground="{DynamicResource Secondary}" Margin="9,0,0,0" VerticalAlignment="Center" Visibility="{Binding IsPaused, Converter={StaticResource Shown}}" />
             </StackPanel>
             <UniformGrid Rows="1" Margin="-4,10,-4,0">
-              <Button Style="{StaticResource LargeButton}" Margin="4,0" Command="{Binding PauseCommand}" ToolTip="Ctrl+Alt+Win+P">
+              <Button Style="{StaticResource LargeButton}" Margin="4,0" Command="{Binding PauseCommand}" ToolTip="{Binding PauseKeys}">
                 <StackPanel Orientation="Horizontal"><ui:Icon Kind="{Binding PauseIcon}" Size="12" /><TextBlock Text="{Binding PauseTitle}" Margin="7,0,0,0" /></StackPanel>
               </Button>
-              <Button Style="{StaticResource LargeButton}" Margin="4,0" Command="{Binding StopCommand}" ToolTip="Ctrl+Alt+Win+R" IsDefault="{Binding IsRecording}" Background="#FF3B30" Foreground="White">
+              <Button Style="{StaticResource LargeButton}" Margin="4,0" Command="{Binding StopCommand}" ToolTip="{Binding StopKeys}" IsDefault="{Binding IsRecording}" Background="#FF3B30" Foreground="White">
                 <StackPanel Orientation="Horizontal"><ui:Icon Kind="Stop" Size="12" /><TextBlock Text="Stop" Margin="7,0,0,0" /></StackPanel>
               </Button>
             </UniformGrid>
@@ -60,7 +60,7 @@
             <UniformGrid Rows="1" Margin="-5,12,-5,0">
               <ui:IconTile Margin="5,0" GroupName="Mode" Kind="Video" Title="Video" Subtitle="Record screen &amp; sound" Tint="#34C759" ToolTip="Record a video of your screen, a window or an area"
                            IsChecked="{Binding Settings.Mode, Converter={StaticResource Is}, ConverterParameter={x:Static app:CaptureMode.Video}}" />
-              <ui:IconTile Margin="5,0" GroupName="Mode" Kind="Camera" Title="Screenshot" Subtitle="Capture a still image" Tint="#007AFF" ToolTip="Take a screenshot of your screen, a window or an area (Ctrl+Alt+Win+S)"
+              <ui:IconTile Margin="5,0" GroupName="Mode" Kind="Camera" Title="Screenshot" Subtitle="Capture a still image" Tint="#007AFF" ToolTip="{Binding ScreenshotTip}"
                            IsChecked="{Binding Settings.Mode, Converter={StaticResource Is}, ConverterParameter={x:Static app:CaptureMode.Screenshot}}" />
             </UniformGrid>
             <UniformGrid Rows="1" Margin="-4,10,-4,0">
@@ -185,6 +185,28 @@
 
           <Rectangle Height="1" Fill="{DynamicResource Line}" Margin="0,12,0,2" />
 
+          <DockPanel Margin="0,7,0,0">
+            <Button DockPanel.Dock="Right" Content="Reset" Command="{Binding ResetHotKeysCommand}" ToolTip="Back to the original hotkeys" Visibility="{Binding CanResetHotKeys, Converter={StaticResource Shown}}" />
+            <Button x:Name="HotKeysButton" Style="{StaticResource FoldButton}" Content="Hotkeys" Tag="{Binding ShowsHotKeys}" Command="{Binding HotKeysCommand}" ToolTip="Choose the keys for recording and screenshots" />
+          </DockPanel>
+          <ItemsControl x:Name="HotKeyList" ItemsSource="{Binding HotKeyRows}" Margin="24,0,0,0" Focusable="False" Visibility="{Binding ShowsHotKeys, Converter={StaticResource Shown}}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <DockPanel Margin="0,7,0,0">
+                  <Button DockPanel.Dock="Right" Style="{StaticResource KeysButton}" Content="{Binding Keys}" Tag="{Binding IsCapturing}" Command="{Binding Command}"
+                          ToolTip="Click, then press the new keys" AutomationProperties.Name="{Binding Name}" />
+                  <TextBlock Text="{Binding Title}" Style="{StaticResource Label}" />
+                </DockPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Text="{Binding HotKeyNote}" Margin="24,6,0,0" Visibility="{Binding HotKeyNote, Converter={StaticResource Shown}}">
+            <TextBlock.Style>
+              <Style TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+                <Style.Triggers><DataTrigger Binding="{Binding HasHotKeyProblem}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Warning}" /></DataTrigger></Style.Triggers>
+              </Style>
+            </TextBlock.Style>
+          </TextBlock>
           <CheckBox Content="Floating bar" IsChecked="{Binding Settings.FloatingBar}" ToolTip="Keep a small bar with the capture buttons on top of other windows. It's never in your captures." />
           <CheckBox Content="Open at sign-in" IsChecked="{Binding OpensAtSignIn}" ToolTip="Start Screen Recorder in the notification area when you sign in to Windows." />
           <DockPanel Margin="24,5,0,0" Visibility="{Binding LoginItem.NeedsApproval, Converter={StaticResource Shown}}">
@@ -192,7 +214,6 @@
             <TextBlock Text="Turn it on in Startup apps" Style="{StaticResource Caption}" Foreground="{DynamicResource Warning}" VerticalAlignment="Center" />
           </DockPanel>
           <TextBlock Text="{Binding LoginNote}" Style="{StaticResource Caption}" Margin="24,4,0,0" Visibility="{Binding LoginNote, Converter={StaticResource Shown}}" />
-          <TextBlock Text="{Binding HotKeyNote}" Style="{StaticResource Caption}" Margin="0,8,0,0" Visibility="{Binding HotKeyNote, Converter={StaticResource Shown}}" />
 
           <DockPanel Margin="-2,10,-2,-2" LastChildFill="False">
             <Button Style="{StaticResource LinkButton}" Content="{Binding FolderButton}" Command="{Binding OpenFolderCommand}" />

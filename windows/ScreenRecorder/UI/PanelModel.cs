@@ -27,6 +27,7 @@ public sealed class PanelModel : INotifyPropertyChanged
     public PanelModel(Recorder recorder, LoginItem loginItem, Action hide, Action show, Action quit)
     {
         (Recorder, LoginItem) = (recorder, loginItem);
+        HotKeyRows = Enum.GetValues<HotKeyAction>().Select(action => new HotKeyRow(this, action)).ToArray();
         recorder.PropertyChanged += (_, _) => Changed();
         recorder.Settings.PropertyChanged += (_, _) => Changed();
 
@@ -43,6 +44,12 @@ public sealed class PanelModel : INotifyPropertyChanged
         LoginSettingsCommand = new ActionCommand(LoginItem.OpenSettings);
         OpenFolderCommand = new ActionCommand(() => Files.OpenFolder(IsScreenshot ? recorder.ScreenshotFolder : Files.RecordingsFolder));
         QuitCommand = new ActionCommand(quit);
+        HotKeysCommand = new ActionCommand(() => { EndCapture(); ShowsHotKeys = !ShowsHotKeys; Changed(); });
+        ResetHotKeysCommand = new ActionCommand(() =>
+        {
+            EndCapture();
+            foreach (var row in HotKeyRows) Settings.SetHotKey(row.Action, Shortcut.Default(row.Action));
+        });
     }
 
     public ICommand StartCommand { get; }
@@ -58,9 +65,15 @@ public sealed class PanelModel : INotifyPropertyChanged
     public ICommand LoginSettingsCommand { get; }
     public ICommand OpenFolderCommand { get; }
     public ICommand QuitCommand { get; }
+    public ICommand HotKeysCommand { get; }
+    public ICommand ResetHotKeysCommand { get; }
 
     /// <summary>Almost everything here depends on several things at once, so it's all read again.</summary>
-    private void Changed() => PropertyChanged?.Invoke(this, new(""));
+    private void Changed()
+    {
+        PropertyChanged?.Invoke(this, new(""));
+        foreach (var row in HotKeyRows) row.Changed();
+    }
 
     public void Refresh()
     {
@@ -77,7 +90,6 @@ public sealed class PanelModel : INotifyPropertyChanged
     public bool ShowsSettings => !IsRecording && !IsCountingDown;
 
     public Brush Tint => IsScreenshot ? Theme.BlueBrush : Theme.GreenBrush;
-    public string Shortcuts => IsScreenshot ? "Ctrl+Alt+Win+S" : "Ctrl+Alt+Win+R";
     public IconKind PauseIcon => IsPaused ? IconKind.Play : IconKind.Pause;
     public string PauseTitle => IsPaused ? "Resume" : "Pause";
     public string CountdownText => $"{(IsScreenshot ? "Capturing" : "Recording")} in {Recorder.CountdownValue}…";
@@ -167,8 +179,75 @@ public sealed class PanelModel : INotifyPropertyChanged
         LoginItem.NeedsApproval ? null
         : LoginItem.ErrorMessage ?? (LoginItem.IsInstalled ? null : "This opens the app from where it is now. Put it where it can stay first.");
 
-    public string? HotKeyNote => Recorder.MissingHotKeys.Count == 0 ? null
-        : $"{string.Join(", ", Recorder.MissingHotKeys)} {(Recorder.MissingHotKeys.Count == 1 ? "is" : "are")} already used by another app.";
+    // MARK: Hotkeys
+
+    /// <summary>One line in the list of hotkeys.</summary>
+    public sealed class HotKeyRow(PanelModel model, HotKeyAction action) : INotifyPropertyChanged
+    {
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        public HotKeyAction Action => action;
+        public string Title => Shortcut.Title(action);
+        public string Name => $"{Title} hotkey";
+        public bool IsCapturing => model.Capturing == action;
+        public string Keys => IsCapturing ? "Press keys…" : model.Settings.HotKey(action)?.Label ?? "None";
+        public ICommand Command { get; } = new ActionCommand(() => { if (model.Capturing == action) model.EndCapture(); else model.BeginCapture(action); });
+
+        internal void Changed() => PropertyChanged?.Invoke(this, new(""));
+    }
+
+    public IReadOnlyList<HotKeyRow> HotKeyRows { get; }
+    public bool ShowsHotKeys { get; private set; }
+    public bool CanResetHotKeys => ShowsHotKeys && HotKeyRows.Any(row => Settings.HotKey(row.Action) != Shortcut.Default(row.Action));
+    /// <summary>The action whose new keys are being waited for.</summary>
+    public HotKeyAction? Capturing { get; private set; }
+
+    private string? hotKeyProblem;
+    public bool HasHotKeyProblem => hotKeyProblem != null;
+
+    public string? HotKeyNote =>
+        hotKeyProblem ?? (Capturing != null ? "Press the new keys. Esc cancels, Backspace turns the hotkey off."
+        : Recorder.MissingHotKeys.Count == 0 ? null
+        : $"{string.Join(", ", Recorder.MissingHotKeys)} {(Recorder.MissingHotKeys.Count == 1 ? "is" : "are")} already used by another app. Choose other keys.");
+
+    public string HotKeyInHeader => Settings.HotKey(IsScreenshot ? HotKeyAction.Screenshot : HotKeyAction.Record)?.Label ?? "";
+    public string HotKeyList => string.Join("\n", HotKeyRows.Where(row => Settings.HotKey(row.Action) != null).Select(row => $"{row.Title}: {Settings.HotKey(row.Action)!.Label}"));
+    public string? PauseKeys => Settings.PauseHotKey?.Label;
+    public string? StopKeys => Settings.RecordHotKey?.Label;
+    public string ScreenshotTip => "Take a screenshot of your screen, a window or an area" + Settings.HotKeyHint(HotKeyAction.Screenshot);
+
+    public void BeginCapture(HotKeyAction action)
+    {
+        (Capturing, hotKeyProblem) = (action, null);
+        Recorder.HotKeysPaused = true;
+        Changed();
+    }
+
+    public void EndCapture()
+    {
+        if (Capturing == null) return;
+        (Capturing, hotKeyProblem) = (null, null);
+        Recorder.HotKeysPaused = false;
+        Changed();
+    }
+
+    /// <summary>Keys pressed while a new hotkey is being chosen.</summary>
+    public void Capture(Shortcut shortcut)
+    {
+        if (Capturing is not { } action) return;
+        if (shortcut.Key == Key.Escape) { EndCapture(); return; }
+        if (shortcut is { Key: Key.Back or Key.Delete, Modifiers: HotKeyModifiers.None })
+        {
+            Settings.SetHotKey(action, null);
+            EndCapture();
+            return;
+        }
+        var other = HotKeyRows.FirstOrDefault(row => row.Action != action && Settings.HotKey(row.Action) == shortcut);
+        hotKeyProblem = shortcut.Problem ?? (other != null ? $"{shortcut.Label} is already used for “{other.Title}”." : null);
+        if (hotKeyProblem != null) { Changed(); return; }
+        Settings.SetHotKey(action, shortcut);
+        EndCapture();
+    }
 }
 
 /// <summary>A big radio button with an icon.</summary>

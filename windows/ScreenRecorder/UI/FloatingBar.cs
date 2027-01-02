@@ -31,8 +31,8 @@ internal sealed class FloatingBar : OverlayWindow
             Child = new Icon { Kind = IconKind.Grip, Size = 14, Foreground = Theme.BarSecondary },
         };
         Record = Bar.PillButton(IconKind.Record, "Record", Theme.RedBrush, "Record this screen", () => _ = recorder.RecordDisplay(MonitorInfo.At(Frame)));
-        Area = Bar.IconButton(IconKind.Area, "Record an area or window (Ctrl+Alt+Win+A)", () => _ = recorder.RecordArea(), 32, 16);
-        Screenshot = Bar.IconButton(IconKind.Camera, "Screenshot (Ctrl+Alt+Win+S)", () => _ = recorder.TakeScreenshot(pickArea: true), 32, 16);
+        Area = Bar.IconButton(IconKind.Area, "", () => _ = recorder.RecordArea(), 32, 16);
+        Screenshot = Bar.IconButton(IconKind.Camera, "", () => _ = recorder.TakeScreenshot(pickArea: true), 32, 16);
         More = Bar.IconButton(IconKind.More, "All options", togglePanel, 28, 14);
         Dismiss = Bar.IconButton(IconKind.Close, "Hide this bar. To get it back, turn on “Floating bar” in the panel.", () => Settings.FloatingBar = false, 24, 9);
         Dismiss.Foreground = Theme.BarSecondary;
@@ -54,7 +54,12 @@ internal sealed class FloatingBar : OverlayWindow
             if (Wanted) ShowAt(Place());
         };
         recorder.PropertyChanged += (_, change) => { if (change.PropertyName == nameof(Recorder.State)) Update(); };
-        Settings.PropertyChanged += (_, change) => { if (change.PropertyName == nameof(Settings.FloatingBar)) Update(); };
+        Settings.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(Settings.FloatingBar)) Update();
+            if (Settings.IsHotKey(change.PropertyName)) UpdateTips();
+        };
+        UpdateTips();
         recorder.Annotation.IsOpenChanged += Update;
         SystemEvents.DisplaySettingsChanged += DisplaysChanged;
         Closed += (_, _) =>
@@ -73,6 +78,12 @@ internal sealed class FloatingBar : OverlayWindow
         returning.Stop();
         if (!Wanted) Hide();
         else if (!IsVisible) returning.Start();
+    }
+
+    private void UpdateTips()
+    {
+        Area.ToolTip = "Record an area or window" + Settings.HotKeyHint(HotKeyAction.Area);
+        Screenshot.ToolTip = "Screenshot" + Settings.HotKeyHint(HotKeyAction.Screenshot);
     }
 
     private void DisplaysChanged(object? sender, EventArgs e) =>

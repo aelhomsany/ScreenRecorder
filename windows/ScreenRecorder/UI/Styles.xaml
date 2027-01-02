@@ -180,6 +180,45 @@
     </Setter>
   </Style>
 
+  <!-- Shows or hides what's under it; `Tag` says whether that's showing. -->
+  <Style x:Key="FoldButton" TargetType="Button">
+    <Setter Property="Foreground" Value="{DynamicResource Text}" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <DockPanel Background="Transparent">
+            <Grid Width="16" Height="20">
+              <Path x:Name="Closed" Data="M0,0 L4,4 L0,8" Stroke="{DynamicResource Secondary}" StrokeThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              <Path x:Name="Open" Data="M0,0 L4,4 L8,0" Stroke="{DynamicResource Secondary}" StrokeThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Hidden" />
+            </Grid>
+            <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center" />
+          </DockPanel>
+          <ControlTemplate.Triggers>
+            <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
+              <Setter TargetName="Closed" Property="Visibility" Value="Hidden" />
+              <Setter TargetName="Open" Property="Visibility" Value="Visible" />
+            </DataTrigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- A hotkey's keys; `Tag` says whether new ones are being waited for. -->
+  <Style x:Key="KeysButton" TargetType="Button" BasedOn="{StaticResource SmallButton}">
+    <Setter Property="Width" Value="124" />
+    <Setter Property="Padding" Value="4,3,4,4" />
+    <Style.Triggers>
+      <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
+        <Setter Property="Foreground" Value="{DynamicResource Link}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Link}" />
+      </DataTrigger>
+    </Style.Triggers>
+  </Style>
+
   <Style TargetType="CheckBox" x:Key="Check">
     <Setter Property="Foreground" Value="{DynamicResource Text}" />
     <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />

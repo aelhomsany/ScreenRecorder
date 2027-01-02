@@ -25,10 +25,18 @@ internal static class UiTests
             settings.Area = new(monitor.DeviceName, new(10, 20, 300, 200));
             settings.CopyScreenshot = false;
             settings.SaveScreenshot = false;
+            settings.ScreenshotHotKey = new(HotKeyModifiers.None, Key.Snapshot);
+            settings.AreaHotKey = new(HotKeyModifiers.Control | HotKeyModifiers.Shift, Key.D5);
+            settings.PauseHotKey = null;
             var loaded = Settings.Load(path);
             Report.Require(loaded.Mode == CaptureMode.Screenshot && loaded.Quality == VideoQuality.High && loaded.Area == settings.Area, "something was lost");
             Report.Require(loaded.CopyScreenshot && !loaded.SaveScreenshot, "screenshots would go nowhere");
-            return Task.FromResult("same after loading");
+            Report.Require(loaded.ScreenshotHotKey == settings.ScreenshotHotKey && loaded.AreaHotKey == settings.AreaHotKey && loaded.PauseHotKey == null, "hotkeys were lost");
+            Report.Require(loaded.RecordHotKey == Shortcut.Default(HotKeyAction.Record), "an untouched hotkey changed");
+            File.WriteAllText(path, File.ReadAllText(path).Replace("Ctrl+Shift+D5", "Ctrl+What"));
+            loaded = Settings.Load(path);
+            Report.Require(loaded.AreaHotKey == null && loaded.Mode == CaptureMode.Screenshot, "an unreadable hotkey lost the other settings");
+            return Task.FromResult($"same after loading; {settings.ScreenshotHotKey.Label}, {settings.AreaHotKey.Label}");
         });
 
         await report.Check("notification area icons", () =>
@@ -105,6 +113,14 @@ internal static class UiTests
             recorder.Report("Couldn’t start recording: this is what an error looks like, over more than one line.", "ms-settings:sound");
             await Picture("screenshot-window-dark", true, _ => { });
             recorder.Report(null);
+            panel.Model.HotKeysCommand.Execute(null);
+            await Picture("hotkeys-light", false, s => { s.Mode = CaptureMode.Screenshot; s.Source = CaptureSource.Display; });
+            panel.Model.BeginCapture(HotKeyAction.Screenshot);
+            await Picture("hotkeys-choosing-dark", true, _ => { });
+            panel.Model.Capture(new(HotKeyModifiers.Control, Key.C));
+            await Picture("hotkeys-refused-light", false, _ => { });
+            panel.Model.EndCapture();
+            panel.Model.HotKeysCommand.Execute(null);
             return $"{recorder.Windows.Count} windows: {string.Join("; ", recorder.Windows.Select(w => w.Name))}. Taken hotkeys: {string.Join(", ", recorder.MissingHotKeys)}";
         });
         panel.Close();

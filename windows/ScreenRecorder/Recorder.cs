@@ -77,25 +77,42 @@ public sealed class Recorder : INotifyPropertyChanged, IDisposable
         {
             if (change.PropertyName == nameof(Settings.CameraId)) _ = ApplyCamera();
             if (change.PropertyName == nameof(Settings.BubbleSize)) bubble.ApplySize();
+            if (Settings.IsHotKey(change.PropertyName)) RegisterHotKeys();
         };
         RegisterHotKeys();
     }
 
-    /// <summary>The same letters as on the Mac, with Ctrl+Alt+Win for ⌃⌥⌘.</summary>
+    private readonly List<IDisposable> registrations = [];
+
+    /// <summary>Off while new keys are being chosen, so the current ones can be pressed too.</summary>
+    internal bool HotKeysPaused
+    {
+        get;
+        set { if (field != value) { field = value; RegisterHotKeys(); } }
+    }
+
     private void RegisterHotKeys()
     {
+        foreach (var registration in registrations) registration.Dispose();
+        registrations.Clear();
+        if (HotKeysPaused) return;
         var missing = new List<string>();
-        void Add(Key key, Action action)
+        foreach (var action in Enum.GetValues<HotKeyAction>())
         {
-            if (hotKeys.Register(HotKeyModifiers.Control | HotKeyModifiers.Alt | HotKeyModifiers.Win, key, action) == null)
-                missing.Add($"Ctrl+Alt+Win+{key}");
+            if (Settings.HotKey(action) is not { } shortcut) continue;
+            if (hotKeys.Register(shortcut.Modifiers, shortcut.Key, () => Perform(action)) is { } registration) registrations.Add(registration);
+            else missing.Add(shortcut.Label);
         }
-        Add(Key.R, () => _ = Toggle());
-        Add(Key.A, () => _ = RecordArea());
-        Add(Key.P, () => _ = TogglePause());
-        Add(Key.S, () => _ = TakeScreenshot(pickArea: true));
         MissingHotKeys = missing;
     }
+
+    private void Perform(HotKeyAction action) => _ = action switch
+    {
+        HotKeyAction.Record => Toggle(),
+        HotKeyAction.Area => RecordArea(),
+        HotKeyAction.Pause => TogglePause(),
+        _ => TakeScreenshot(pickArea: true),
+    };
 
     private void Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
     {

@@ -15,12 +15,15 @@ notification area (next to the clock) and needs Windows 10 version 2004 or later
   notification area. Drag it anywhere; its × or "Floating bar" in the panel turns it off
 - While recording, a floating bar with the timer, Pause, Stop and Discard, never in the recording
 
-| Hotkey | |
+| Hotkey (unless you choose others) | |
 |--------|---|
 | **Ctrl+Alt+Win+R** | start or stop recording |
 | **Ctrl+Alt+Win+A** | select an area and record it |
 | **Ctrl+Alt+Win+P** | pause or resume |
 | **Ctrl+Alt+Win+S** | screenshot: click a window or drag an area |
+
+To choose others, open **Hotkeys** in the panel, click one and press the new keys. Backspace turns it off.
+Function keys and Print Screen work on their own; other keys need at least two of Ctrl, Alt, Shift and Win.
 
 Recordings go to `Videos\ScreenRecorder`, screenshots to `Pictures\ScreenRecorder` or a folder you choose.
 
@@ -73,6 +76,7 @@ GitHub Actions runs it on Windows Server 2022 and 2025 (`.github/workflows/windo
 |---|---|
 | `ScreenRecorder/App.cs` | Entry point, one running copy, quitting |
 | `ScreenRecorder/Recorder.cs` | State, hotkeys, recording and screenshot steps |
+| `ScreenRecorder/Shortcut.cs`, `HotKeys.cs` | Which keys a hotkey uses, and registering them |
 | `ScreenRecorder/Recording/` | Windows.Graphics.Capture → GPU conversion → Media Foundation MP4, and audio mixing |
 | `ScreenRecorder/UI/MenuPanel.xaml`, `PanelModel.cs` | The panel |
 | `ScreenRecorder/UI/AreaPicker.cs`, `ElementDetector.cs` | The area picker and finding parts of windows |

@@ -104,7 +104,7 @@ private struct RecordingControlsView: View {
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .help(isPaused ? "Resume recording (⌃⌥⌘P)" : "Pause recording (⌃⌥⌘P)")
+            .help((isPaused ? "Resume recording" : "Pause recording") + recorder.hotKeys.hint(.pause))
 
             Button {
                 Task { await recorder.stop() }
@@ -117,7 +117,7 @@ private struct RecordingControlsView: View {
                     .foregroundStyle(.white)
             }
             .buttonStyle(.plain)
-            .help("Stop recording (⌃⌥⌘R)")
+            .help("Stop recording" + recorder.hotKeys.hint(.record))
         }
         .padding(.leading, 14)
         .padding(.trailing, 6)

@@ -70,6 +70,36 @@ public sealed class Settings : INotifyPropertyChanged
     public int? BarX { get; set => Set(ref field, value); }
     public int? BarY { get; set => Set(ref field, value); }
 
+    // Hotkeys; null means it's turned off.
+    public Shortcut? RecordHotKey { get; set => Set(ref field, value); } = Shortcut.Default(HotKeyAction.Record);
+    public Shortcut? AreaHotKey { get; set => Set(ref field, value); } = Shortcut.Default(HotKeyAction.Area);
+    public Shortcut? PauseHotKey { get; set => Set(ref field, value); } = Shortcut.Default(HotKeyAction.Pause);
+    public Shortcut? ScreenshotHotKey { get; set => Set(ref field, value); } = Shortcut.Default(HotKeyAction.Screenshot);
+
+    public Shortcut? HotKey(HotKeyAction action) => action switch
+    {
+        HotKeyAction.Record => RecordHotKey,
+        HotKeyAction.Area => AreaHotKey,
+        HotKeyAction.Pause => PauseHotKey,
+        _ => ScreenshotHotKey,
+    };
+
+    public void SetHotKey(HotKeyAction action, Shortcut? shortcut)
+    {
+        switch (action)
+        {
+            case HotKeyAction.Record: RecordHotKey = shortcut; break;
+            case HotKeyAction.Area: AreaHotKey = shortcut; break;
+            case HotKeyAction.Pause: PauseHotKey = shortcut; break;
+            default: ScreenshotHotKey = shortcut; break;
+        }
+    }
+
+    public static bool IsHotKey(string? property) => property is nameof(RecordHotKey) or nameof(AreaHotKey) or nameof(PauseHotKey) or nameof(ScreenshotHotKey);
+
+    /// <summary>For the end of a tooltip: " (Ctrl+Alt+Win+R)", or nothing when the hotkey is off.</summary>
+    public string HotKeyHint(HotKeyAction action) => HotKey(action) is { } shortcut ? $" ({shortcut.Label})" : "";
+
     /// <summary>"Open at sign-in" is turned on once, the first time the installed app runs; after that it's the user's choice.</summary>
     public bool LoginItemDefaultApplied { get; set => Set(ref field, value); }
 
