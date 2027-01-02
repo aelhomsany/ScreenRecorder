@@ -184,6 +184,9 @@ internal static class AppTests
         await report.Check("choosing hotkeys", async () =>
         {
             var panel = new MenuPanel(recorder, new LoginItem(settings), () => { });
+            const string SnippingSetting = "PrintScreenKeyForSnippingEnabled";
+            using var keyboard = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Control Panel\Keyboard");
+            var snippingSetting = keyboard.GetValue(SnippingSetting);
             try
             {
                 async Task Choose(HotKeyAction action)
@@ -229,6 +232,13 @@ internal static class AppTests
                 await Choose(HotKeyAction.Screenshot);
                 await Press(Key.LeftCtrl, Key.LeftAlt, Key.LWin, Key.D);
                 Report.Require(settings.ScreenshotHotKey?.Label == "Ctrl+Alt+Win+D", $"with Win it's {settings.ScreenshotHotKey?.Label}");
+                // In Windows 11, Print Screen opens the Snipping Tool too. The panel says so, until that's turned off.
+                settings.ScreenshotHotKey = new(HotKeyModifiers.None, Key.Snapshot);
+                var snipping = panel.Model.SnippingToolHasKey;
+                Report.Require(snippingSetting != null || snipping == Environment.OSVersion.Version.Build >= 22621, $"the Snipping Tool has the key: {snipping}");
+                keyboard.SetValue(SnippingSetting, 0, Microsoft.Win32.RegistryValueKind.DWord);
+                Report.Require(!panel.Model.SnippingToolHasKey, "turning the Snipping Tool's key off makes no difference");
+                settings.ScreenshotHotKey = Shortcut.Default(HotKeyAction.Screenshot);
                 await Choose(HotKeyAction.Screenshot);
                 var printScreen = (byte)KeyInterop.VirtualKeyFromKey(Key.Snapshot);
                 keybd_event(printScreen, 0, 0, 0);
@@ -237,15 +247,7 @@ internal static class AppTests
                 await Task.Delay(300);
                 Report.Require(panel.Model.Capturing == null && settings.ScreenshotHotKey?.Label == "Print Screen", $"Print Screen gave {settings.ScreenshotHotKey?.Label}");
                 Report.Require(recorder.MissingHotKeys.Count == 0, $"taken: {string.Join(", ", recorder.MissingHotKeys)}");
-                var snipping = panel.Model.SnippingToolHasKey;
-                Report.Require(snipping == Environment.OSVersion.Version.Build >= 22621, $"the Snipping Tool has the key: {snipping}");
-                if (!snipping) await Opens("Print Screen", Key.Snapshot);
-                else
-                {
-                    await Task.Delay(1500);
-                    await Press(Key.Escape); // closes the Snipping Tool
-                    await Task.Delay(500);
-                }
+                await Opens("Print Screen", Key.Snapshot);
 
                 await Choose(HotKeyAction.Pause);
                 await Press(Key.Escape);
@@ -292,6 +294,8 @@ internal static class AppTests
             finally
             {
                 panel.Close();
+                if (snippingSetting != null) keyboard.SetValue(SnippingSetting, snippingSetting);
+                else keyboard.DeleteValue(SnippingSetting, throwOnMissingValue: false);
                 foreach (var action in Enum.GetValues<HotKeyAction>()) settings.SetHotKey(action, Shortcut.Default(action));
             }
         });

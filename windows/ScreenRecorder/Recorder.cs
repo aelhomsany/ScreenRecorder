@@ -118,7 +118,7 @@ public sealed class Recorder : INotifyPropertyChanged, IDisposable
         if (captureHotKey is { } capture)
         {
             var printScreen = new Shortcut(HotKeyModifiers.None, Key.Snapshot);
-            if (hotKeys.Register(printScreen.Modifiers, printScreen.Key, () => { Log.Info("Print Screen came as a hotkey"); capture(printScreen); }) is { } registration) registrations.Add(registration);
+            if (hotKeys.Register(printScreen.Modifiers, printScreen.Key, () => capture(printScreen)) is { } registration) registrations.Add(registration);
             return;
         }
         var missing = new List<string>();
